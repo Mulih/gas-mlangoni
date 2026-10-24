@@ -13,5 +13,6 @@ export type RootStackParamList = {
 export type MainTabParamList = {
     Home: undefined;
     Orders: undefined;
+    Wallet: undefined;
     Profile: undefined;
 };

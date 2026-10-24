@@ -4,6 +4,7 @@ import type { MainTabParamList } from "./types";
 import { HomeScreen } from "../screens/HomeScreen";
 import { OrdersScreen } from "../screens/OrdersScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
+import { WalletScreen } from "../screens/WalletScreen";
 import { colors } from "../theme/colors";
 import { fonts } from "../theme/typography";
 
@@ -17,6 +18,7 @@ type IconName = keyof typeof Ionicons.glyphMap;
 const TAB_ICONS: Record<keyof MainTabParamList, { active: IconName; inactive: IconName }> = {
     Home: { active: "home", inactive: "home-outline" },
     Orders: { active: "document-text", inactive: "document-text-outline" },
+    Wallet: { active: "wallet", inactive: "wallet-outline" },
     Profile: { active: "person", inactive: "person-outline" },
 };
 
@@ -36,6 +38,7 @@ export function MainTabs() {
         >
             <Tab.Screen name="Home" component={HomeScreen} />
             <Tab.Screen name="Orders" component={OrdersScreen} />
+            <Tab.Screen name="Wallet" component={WalletScreen} />
             <Tab.Screen name="Profile" component={ProfileScreen} />
             
         </Tab.Navigator> 
