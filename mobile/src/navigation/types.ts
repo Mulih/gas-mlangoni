@@ -8,6 +8,7 @@ export type RootStackParamList = {
     Order: undefined;
     Payment: { orderId: string; totalAmount: string };
     Tracking: { orderId: string };
+    WeightAudit: undefined;
 };
 
 export type MainTabParamList = {

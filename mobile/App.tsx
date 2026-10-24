@@ -1,33 +1,47 @@
+// NavigationContainer holds the navigation state for the whole app.
 import { NavigationContainer } from "@react-navigation/native";
+// Builds a stack of screens that slide over one another.
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+// The logged-in customer, shared with every screen through context.
 import { CustomerProvider, useCustomer } from "./src/context/CustomerContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { RegistrationScreen } from "./src/screens/RegistrationScreen";
 import { OrderScreen } from "./src/screens/OrderScreen";
 import { PaymentScreen } from "./src/screens/PaymentScreen";
-import { MainTabs } from "./src/navigation/MainTabs";
-import type { RootStackParamList } from "./src/navigation/types";
-import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from "@expo-google-fonts/plus-jakarta-sans";
 import { TrackingScreen } from "./src/screens/TrackingScreen";
+import { WeightAuditScreen } from "./src/screens/WeightAuditScreen";   // new
+// The bottom-tab navigator (Home, Orders, Wallet, Profile).
+import { MainTabs } from "./src/navigation/MainTabs";
+// The "menu" of root-stack screens and the params each takes.
+import type { RootStackParamList } from "./src/navigation/types";
+// Loads the Plus Jakarta Sans weights the theme uses.
+import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from "@expo-google-fonts/plus-jakarta-sans";
 
-
+// The stack is typed with our param list, so navigate("Typo") is a compile error.
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function Navigation() {
+  // customer = who is logged in (null when nobody is); isLoading = still reading storage.
   const { customer, isLoading } = useCustomer();
+  // Show nothing while storage is read, so a logged-in user doesn't flash the onboarding screen.
   if (isLoading) return null;
 
   return (
     <NavigationContainer>
+      {/* Screens have no header by default; the ones that want one switch it on below. */}
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {customer ? (
+          // Logged in: the main app. Only these screens exist for a logged-in customer.
           <>
             <Stack.Screen name="Main" component={MainTabs} />
             <Stack.Screen name="Order" component={OrderScreen} options={{ headerShown: true, title: "Place Order" }} />
             <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: true, title: "Payment" }} />
             <Stack.Screen name="Tracking" component={TrackingScreen} options={{ headerShown: true, title: "Track Order" }} />
+            {/* New: opened from the Home quick action. */}
+            <Stack.Screen name="WeightAudit" component={WeightAuditScreen} options={{ headerShown: true, title: "Weight audit" }} />
           </>
         ) : (
+          // Logged out: onboarding and registration only.
           <>
             <Stack.Screen name="Onboarding" component={OnboardingScreen} />
             <Stack.Screen name="Registration" component={RegistrationScreen} />
@@ -39,12 +53,20 @@ function Navigation() {
 }
 
 export default function App() {
-
-  const [fontsLoaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
-  // Render nothing until fonts are ready, so text doesn't flash in the wrong font
+  // Register every font weight under the exact names that theme/typography.ts uses.
+  // PlusJakartaSans_600SemiBold was missing here before, so semiBold text silently fell back to the system font.
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+  // Render nothing until fonts are ready, so text doesn't flash in the wrong font.
   if (!fontsLoaded) return null;
 
   return (
+    // The provider wraps everything, so any screen can call useCustomer().
     <CustomerProvider>
       <Navigation />
     </CustomerProvider>

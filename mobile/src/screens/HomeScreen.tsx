@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, Image, Alert, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";   // keeps the header below the status bar
-import { LinearGradient } from "expo-linear-gradient";            // used for the offers banner fade
 import { Ionicons } from "@expo/vector-icons";
 import type { CompositeScreenProps } from "@react-navigation/native";
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
@@ -28,7 +27,7 @@ type Props = CompositeScreenProps<
 
 type IconName = keyof typeof Ionicons.glyphMap;   // only real Ionicons names allowed
 
-const OFFER_HEIGHT = 152;   // fixed banner height, so the image can use fixed pixel sizes
+const OFFER_HEIGHT = 168;   // fixed banner height; the image is a square of the same size, so no stretching
 
 // One button in the quick-actions row.
 interface QuickActionItem {
@@ -38,7 +37,7 @@ interface QuickActionItem {
     onPress: () => void;  // what a tap does
 }
 
-// Stand-in for features that don't exist yet.
+// Stand-in for features that don't exist yet (now used only by Notifications and Offers).
 function comingSoon(feature: string) {
     Alert.alert(feature, "This feature is coming soon.");
 }
@@ -75,7 +74,8 @@ export function HomeScreen({ navigation }: Props) {
     const quickActions: QuickActionItem[] = [
         { key: "order", icon: "flame", label: "Order gas", onPress: () => navigation.navigate("Order") },
         { key: "track", icon: "location", label: "Track order", onPress: trackLatest },
-        ...(FEATURES.weightAudit ? [{ key: "audit", icon: "scale" as IconName, label: "Weight audit", onPress: () => comingSoon("Weight audit") }] : []),
+        // Now opens the real Weight Audit screen instead of the "coming soon" alert.
+        ...(FEATURES.weightAudit ? [{ key: "audit", icon: "scale" as IconName, label: "Weight audit", onPress: () => navigation.navigate("WeightAudit") }] : []),
         { key: "orders", icon: "cube", label: "My orders", onPress: () => navigation.navigate("Orders") },
     ];
 
@@ -85,7 +85,7 @@ export function HomeScreen({ navigation }: Props) {
     return (
         // edges top only: the tab bar already handles the bottom.
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
-            {/* Header: avatar | logo | bell. Equal side slots keep the logo centred; the logo is big because it advertises the brand. */}
+            {/* Header: avatar | logo | bell. Equal side slots keep the logo centred. */}
             <View style={styles.header}>
                 <View style={styles.headerSide}>
                     <Pressable onPress={() => navigation.navigate("Profile")} style={styles.avatar} hitSlop={8}>
@@ -140,26 +140,17 @@ export function HomeScreen({ navigation }: Props) {
                     ))}
                 </View>
 
-                {/* Offers banner with the cylinder image inside, like the mockup. Only when the feature is on AND data loaded. */}
+                {/* Offers banner: only when the feature is on AND data loaded. */}
                 {FEATURES.offers && offers[0] ? (
                     <View style={styles.block}>
                         <View style={styles.offer}>
-                            {/* Layer 0: the same render as the hero, cropped differently: bigger than the banner and shifted up, so it shows the cylinder. */}
+                            {/* Layer 0: our own transparent artwork, pinned bottom-right. It is square, the same size as the banner height. */}
                             <Image
-                                source={require("../../assets/onboarding/slide-2.png")}
+                                source={require("../../assets/offers/offer-banner.png")}
                                 style={styles.offerImage}
-                                resizeMode="cover"
+                                resizeMode="contain"
                             />
-                            {/* Layer 1: fade from solid black into the image. */}
-                            <LinearGradient
-                                colors={[colors.black, colors.black, `${colors.black}00`]}
-                                locations={[0, 0.5, 1]}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={styles.offerFade}
-                                pointerEvents="none"
-                            />
-                            {/* Layer 2: text. */}
+                            {/* Layer 1: text, kept in the left 58% so it never touches the cylinders. */}
                             <View style={styles.offerText}>
                                 <Text style={styles.offerTitle}>{offers[0].title}</Text>
                                 <Text style={styles.offerDescription}>{offers[0].description}</Text>
@@ -167,7 +158,7 @@ export function HomeScreen({ navigation }: Props) {
                                     <Text style={styles.offerButtonText}>{offers[0].ctaLabel}</Text>
                                 </Pressable>
                             </View>
-                            {/* Layer 3: the red % badge in the top-right corner, over the image. */}
+                            {/* Layer 2: the red badge in the top-right corner, over the empty top of the artwork. */}
                             <View style={styles.offerBadge}>
                                 <Text style={styles.offerBadgeText}>{offers[0].badge}</Text>
                             </View>
@@ -181,12 +172,12 @@ export function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.white },
-    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 96, paddingTop: spacing[2], paddingHorizontal: spacing[5] }, // tall header with air under the status bar
+    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 96, paddingTop: spacing[2], paddingHorizontal: spacing[5] },
     headerSide: { width: 44 },                                   // equal side slots, so the logo is centred
     headerSideRight: { alignItems: "flex-end" },                 // bell sits at the right edge of its slot
     avatar: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
     avatarText: { ...type.label, fontFamily: fonts.bold, color: colors.white },
-    logo: { width: 220, height: 76 },                            // the logo file has white margins and is 2:1, so it needs a tall box to look big
+    logo: { width: 220, height: 76 },
     content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[10] },
     greeting: { ...type.title, color: colors.textPrimary },
     subtitle: { ...type.body, color: colors.textSecondary, marginBottom: spacing[6] },
@@ -198,14 +189,13 @@ const styles = StyleSheet.create({
     quickIconTile: { width: 60, height: 60, borderRadius: radius.md, backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
     quickLabel: { ...type.caption, fontFamily: fonts.semiBold, color: colors.textPrimary, textAlign: "center" },
 
-    offer: { height: OFFER_HEIGHT, backgroundColor: colors.black, borderRadius: radius.xl, overflow: "hidden", padding: spacing[5] },
-    offerImage: { position: "absolute", right: 0, top: -25, width: 200, height: 200, zIndex: 0 },   // 200 square, shifted up so the cylinder sits in view
-    offerFade: { position: "absolute", top: 0, bottom: 0, left: 0, width: "70%", zIndex: 1 },       // black to transparent over the image's left part
-    offerText: { maxWidth: "58%", zIndex: 2 },                                                       // text stays left of the cylinder
+    offer: { height: OFFER_HEIGHT, backgroundColor: colors.black, borderRadius: radius.xl, overflow: "hidden", padding: spacing[5], justifyContent: "center" },   // justifyContent centres the text block vertically
+    offerImage: { position: "absolute", right: 0, bottom: 0, width: OFFER_HEIGHT, height: OFFER_HEIGHT, zIndex: 0 },                                           // square, so contain shows the whole artwork
+    offerText: { maxWidth: "58%", zIndex: 1 },
     offerTitle: { ...type.heading, color: colors.white },
     offerDescription: { ...type.body, color: colors.textMuted, marginTop: 2, marginBottom: spacing[3] },
     offerButton: { alignSelf: "flex-start", backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
     offerButtonText: { ...type.label, color: colors.white },
-    offerBadge: { position: "absolute", top: spacing[4], right: spacing[4], width: 56, height: 56, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", zIndex: 3 }, // top layer
-    offerBadgeText: { ...type.title, color: colors.white },
+    offerBadge: { position: "absolute", top: spacing[3], right: spacing[3], width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", zIndex: 2 },
+    offerBadgeText: { ...type.heading, color: colors.white },
 });
