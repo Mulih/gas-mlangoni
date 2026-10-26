@@ -14,7 +14,7 @@ function loadProfiler() {
     try {
         // The profiler is a native add-on. We use require inside try/catch so that if it
         // can't load (wrong platform, blocked install script), the API still starts and only profiling is lost.
-        const { nodeProfilingIntegration } = require("@sentry/profilng-node");
+        const { nodeProfilingIntegration } = require("@sentry/profiling-node");
         return [nodeProfilingIntegration()]; // list with one item: the profiler
     } catch (err) {
         console.warn("Sentry profiling disabled, could not load @sentry/profiling-node", err); // output to terminal

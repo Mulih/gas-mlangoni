@@ -30,11 +30,11 @@ export function AddressAutocomplete({ onSelect }: { onSelect: (result: { estateN
             try {
                 const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
                     method: "POST",
-                    headers: { "Content-Type": "applications/json", "X-Goog-Api-Key": API_KEY! },
+                    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": API_KEY! },
                     body: JSON.stringify({
                         input: text,
                         sessionToken: sessionToken.current,
-                        includeRegionCodes: ["ke"],
+                        includedRegionCodes: ["ke"],
                     }),
                 });
                 const data = await res.json();

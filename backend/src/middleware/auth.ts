@@ -36,7 +36,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     }
     try {
         const payload = jwt.verify(header.slice(7), JWT_SECRET) as { customerId: string };
-        // req.customerId = payload.customerId;
+        req.customerId = payload.customerId;
         Sentry.setUser({ id: payload.customerId });
         next();
     } catch {
