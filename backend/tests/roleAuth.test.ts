@@ -1,0 +1,82 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"; // test tools; vi creates fake functions
+import express from "express";                                             // to build a tiny app just for these tests
+import request from "supertest";                                           // sends requests to that app
+import jwt from "jsonwebtoken";                                            // to forge a token with the wrong secret
+
+// Replace the real database client with fakes. vi.mock is moved to the top of the file automatically,
+// so the files imported below receive this fake instead of a real Postgres connection.
+vi.mock("../src/lib/prisma", () => ({
+    prisma: { rider: { findUnique: vi.fn() } },   // the only database call these middlewares make
+}));
+
+import { prisma } from "../src/lib/prisma";                                   // the fake from vi.mock above
+import { signRoleToken } from "../src/modules/auth/tokens";                   // not written yet, so the test fails
+import { requireRole, requireApproved, requireAdmin } from "../src/middleware/roleAuth"; // not written yet
+import { signCustomerToken } from "../src/middleware/auth";                   // existing customer token, for the wrong-role case
+
+const findRider = vi.mocked(prisma.rider.findUnique);   // typed handle on the fake, so we can say what it returns
+
+// A tiny app with one route behind each gate; the routes just answer { ok: true } if the gates let them through
+const t = express();
+t.get("/r", requireRole("rider"), requireApproved, (_req, res) => res.json({ ok: true }));
+t.get("/a", requireAdmin, (_req, res) => res.json({ ok: true }));
+
+// Sends GET path with a valid rider token for rider "r-1"
+const asRider = (path: string) =>
+    request(t).get(path).set("Authorization", `Bearer ${signRoleToken({ sub: "r-1", role: "rider" })}`);
+
+beforeEach(() => findRider.mockReset());                                     // each test sets its own database answer
+afterEach(() => { process.env.ADMIN_API_KEY = "test-admin-key"; });          // undo any test that removed the key
+
+describe("requireRole", () => {
+    it("rejects a request with no token with 401", async () => {
+        expect((await request(t).get("/r")).status).toBe(401);
+    });
+
+    it("rejects a token signed with a different secret with 401", async () => {
+        const forged = jwt.sign({ sub: "r-1", role: "rider" }, "not-our-secret"); // looks right but isn't ours
+        expect((await request(t).get("/r").set("Authorization", `Bearer ${forged}`)).status).toBe(401);
+    });
+
+    it("rejects a google token (signed in, not signed up) with 403", async () => {
+        const tok = signRoleToken({ sub: "g-1", role: "google", email: "a@b.co" });
+        expect((await request(t).get("/r").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
+    });
+
+    it("rejects a customer token with 403", async () => {
+        const tok = signCustomerToken("c-1");                                    // valid token, wrong kind of user
+        expect((await request(t).get("/r").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
+    });
+});
+
+describe("requireApproved", () => {
+    it("rejects a rider whose row was deleted with 401", async () => {
+        findRider.mockResolvedValue(null);                                        // database: no such rider
+        expect((await asRider("/r")).status).toBe(401);
+    });
+
+    it.each(["PENDING", "SUSPENDED"])("rejects a %s rider with 403", async (status) => {
+        findRider.mockResolvedValue({ id: "r-1", approvalStatus: status } as never); // "as never": a partial row is enough here
+        expect((await asRider("/r")).status).toBe(403);
+    });
+
+    it("lets an approved rider through", async () => {
+        findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+        expect((await asRider("/r")).status).toBe(200);
+    });
+});
+
+describe("requireAdmin", () => {
+    it("refuses everyone when ADMIN_API_KEY is not set", async () => {
+        delete process.env.ADMIN_API_KEY;                                         // simulate a forgotten .env line
+        expect((await request(t).get("/a").set("x-admin-key", "")).status).toBe(401);
+    });
+
+    it("rejects a wrong admin key with 401", async () => {
+        expect((await request(t).get("/a").set("x-admin-key", "nope")).status).toBe(401);
+    });
+
+    it("accepts the right admin key", async () => {
+        expect((await request(t).get("/a").set("x-admin-key", "test-admin-key")).status).toBe(200);
+    });
+});
