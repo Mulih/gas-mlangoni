@@ -1,0 +1,47 @@
+import express from "express";                                        // the web framework
+import { requestId } from "./middleware/requestId";                   // gives every request an id for logs
+import { customersRouter } from "./modules/customers/customersRouter";
+import { vendorsRouter } from "./modules/vendors/vendorsRouter";
+import { cylinderPricesRouter } from "./modules/cylinderPrices/cylinderPricesRouter";
+import { ridersRouter } from "./modules/riders/ridersRouter";
+import { ordersRouter } from "./modules/orders/ordersRouter";
+import { paymentsRouter } from "./modules/payments/paymentsRouter";
+
+// Exported so both index.ts (the real server) and tests can use the same app
+export const app = express();
+
+app.use(express.json());   // read JSON request bodies
+app.use(requestId);        // every route gets an id
+
+app.use("/customers", customersRouter);
+app.use("/vendors", vendorsRouter);
+app.use("/cylinder-prices", cylinderPricesRouter);
+app.use("/riders", ridersRouter);
+app.use(ordersRouter);
+app.use("/payments", paymentsRouter);
+
+// Simple liveness check; the test above calls this
+app.get("/health", (req, res) => {
+    res.json({ status: "ok" });
+});
+
+// Error handler: Express calls this when a route throws. Unchanged from index.ts.
+app.use(
+    (err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+        const rid = req.requestId;   // this request's id, so the log line can be matched to the response
+        // Prisma database errors carry a string "code" that starts with "P"
+        if (
+            err &&
+            typeof err === "object" &&
+            "code" in err &&
+            typeof (err as { code: unknown }).code === "string" &&
+            (err as { code: string }).code.startsWith("P")
+        ) {
+            const prismaErr = err as { code: string; meta?: unknown };
+            console.error(`[${rid}] Prisma error:`, prismaErr.code, prismaErr.meta);   // full detail in the server log
+            return res.status(400).json({ error: prismaErr.code, meta: prismaErr.meta });
+        }
+        console.error(`[${rid}] Unexpected error:`, err);                              // anything else is a bug
+        res.status(500).json({ error: "Internal server error", requestId: rid });
+    },
+);
