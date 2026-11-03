@@ -28,6 +28,15 @@ export const RiderStatus = {
 export type RiderStatus = (typeof RiderStatus)[keyof typeof RiderStatus]
 
 
+export const RiderApproval = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  SUSPENDED: 'SUSPENDED'
+} as const
+
+export type RiderApproval = (typeof RiderApproval)[keyof typeof RiderApproval]
+
+
 export const OrderStatus = {
   PLACED: 'PLACED',
   ESCROW_HELD: 'ESCROW_HELD',

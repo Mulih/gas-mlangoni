@@ -80,12 +80,12 @@ export type PrismaVersion = {
 }
 
 /**
- * Prisma Client JS version: 7.10.0
- * Query Engine version: 0edf323efd1d98336f3f0a68684b56f689b900d3
+ * Prisma Client JS version: 7.10.1
+ * Query Engine version: d1b3f377ca835d73fd50954a5e22128b9ebdd6b8
  */
 export const prismaVersion: PrismaVersion = {
-  client: "7.10.0",
-  engine: "0edf323efd1d98336f3f0a68684b56f689b900d3"
+  client: "7.10.1",
+  engine: "d1b3f377ca835d73fd50954a5e22128b9ebdd6b8"
 }
 
 /**
@@ -1157,6 +1157,8 @@ export const VendorScalarFieldEnum = {
   epraPermitNumber: 'epraPermitNumber',
   permitStatus: 'permitStatus',
   permitExpiry: 'permitExpiry',
+  googleId: 'googleId',
+  email: 'email',
   createdAt: 'createdAt'
 } as const
 
@@ -1189,7 +1191,11 @@ export const RiderScalarFieldEnum = {
   name: 'name',
   phone: 'phone',
   status: 'status',
-  photoUrl: 'photoUrl'
+  photoUrl: 'photoUrl',
+  googleId: 'googleId',
+  email: 'email',
+  approvalStatus: 'approvalStatus',
+  pushToken: 'pushToken'
 } as const
 
 export type RiderScalarFieldEnum = (typeof RiderScalarFieldEnum)[keyof typeof RiderScalarFieldEnum]
@@ -1365,6 +1371,20 @@ export type EnumRiderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
  * Reference to a field of type 'RiderStatus[]'
  */
 export type ListEnumRiderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RiderStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RiderApproval'
+ */
+export type EnumRiderApprovalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RiderApproval'>
+    
+
+
+/**
+ * Reference to a field of type 'RiderApproval[]'
+ */
+export type ListEnumRiderApprovalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RiderApproval[]'>
     
 
 

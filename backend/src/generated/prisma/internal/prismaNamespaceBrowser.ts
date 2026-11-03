@@ -105,6 +105,8 @@ export const VendorScalarFieldEnum = {
   epraPermitNumber: 'epraPermitNumber',
   permitStatus: 'permitStatus',
   permitExpiry: 'permitExpiry',
+  googleId: 'googleId',
+  email: 'email',
   createdAt: 'createdAt'
 } as const
 
@@ -137,7 +139,11 @@ export const RiderScalarFieldEnum = {
   name: 'name',
   phone: 'phone',
   status: 'status',
-  photoUrl: 'photoUrl'
+  photoUrl: 'photoUrl',
+  googleId: 'googleId',
+  email: 'email',
+  approvalStatus: 'approvalStatus',
+  pushToken: 'pushToken'
 } as const
 
 export type RiderScalarFieldEnum = (typeof RiderScalarFieldEnum)[keyof typeof RiderScalarFieldEnum]

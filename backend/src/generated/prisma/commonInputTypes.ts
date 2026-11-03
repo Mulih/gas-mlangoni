@@ -240,6 +240,13 @@ export type EnumRiderStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumRiderStatusFilter<$PrismaModel> | $Enums.RiderStatus
 }
 
+export type EnumRiderApprovalFilter<$PrismaModel = never> = {
+  equals?: $Enums.RiderApproval | Prisma.EnumRiderApprovalFieldRefInput<$PrismaModel>
+  in?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRiderApprovalFilter<$PrismaModel> | $Enums.RiderApproval
+}
+
 export type EnumRiderStatusWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.RiderStatus | Prisma.EnumRiderStatusFieldRefInput<$PrismaModel>
   in?: $Enums.RiderStatus[] | Prisma.ListEnumRiderStatusFieldRefInput<$PrismaModel>
@@ -248,6 +255,16 @@ export type EnumRiderStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumRiderStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumRiderStatusFilter<$PrismaModel>
+}
+
+export type EnumRiderApprovalWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RiderApproval | Prisma.EnumRiderApprovalFieldRefInput<$PrismaModel>
+  in?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRiderApprovalWithAggregatesFilter<$PrismaModel> | $Enums.RiderApproval
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRiderApprovalFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRiderApprovalFilter<$PrismaModel>
 }
 
 export type EnumOrderStatusFilter<$PrismaModel = never> = {
@@ -559,6 +576,13 @@ export type NestedEnumRiderStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumRiderStatusFilter<$PrismaModel> | $Enums.RiderStatus
 }
 
+export type NestedEnumRiderApprovalFilter<$PrismaModel = never> = {
+  equals?: $Enums.RiderApproval | Prisma.EnumRiderApprovalFieldRefInput<$PrismaModel>
+  in?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRiderApprovalFilter<$PrismaModel> | $Enums.RiderApproval
+}
+
 export type NestedEnumRiderStatusWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.RiderStatus | Prisma.EnumRiderStatusFieldRefInput<$PrismaModel>
   in?: $Enums.RiderStatus[] | Prisma.ListEnumRiderStatusFieldRefInput<$PrismaModel>
@@ -567,6 +591,16 @@ export type NestedEnumRiderStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumRiderStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumRiderStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumRiderApprovalWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RiderApproval | Prisma.EnumRiderApprovalFieldRefInput<$PrismaModel>
+  in?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RiderApproval[] | Prisma.ListEnumRiderApprovalFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRiderApprovalWithAggregatesFilter<$PrismaModel> | $Enums.RiderApproval
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRiderApprovalFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRiderApprovalFilter<$PrismaModel>
 }
 
 export type NestedEnumOrderStatusFilter<$PrismaModel = never> = {
