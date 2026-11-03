@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "ke.co.gasmlangoni.rider"
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.gasmlangoni.rider"
+      "package": "ke.co.gasmlangoni.rider"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,6 +27,9 @@
       "eas": {
         "projectId": "fbaa23dd-ddbe-435f-884f-bc35963fa4a1"
       }
-    }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }
