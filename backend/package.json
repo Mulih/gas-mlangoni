@@ -29,6 +29,7 @@
     "@sentry/profiling-node": "^11.8.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "google-auth-library": "^11.3.3",
     "jsonwebtoken": "^9.0.3",
     "zod": "^4.4.3"
   },
