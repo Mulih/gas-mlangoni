@@ -6,6 +6,7 @@ import { cylinderPricesRouter } from "./modules/cylinderPrices/cylinderPricesRou
 import { ridersRouter } from "./modules/riders/ridersRouter";
 import { ordersRouter } from "./modules/orders/ordersRouter";
 import { paymentsRouter } from "./modules/payments/paymentsRouter";
+import { authRouter } from "./modules/auth/authRouter";  // Google sign-in
 
 // Exported so both index.ts (the real server) and tests can use the same app
 export const app = express();
@@ -19,6 +20,7 @@ app.use("/cylinder-prices", cylinderPricesRouter);
 app.use("/riders", ridersRouter);
 app.use(ordersRouter);
 app.use("/payments", paymentsRouter);
+app.use("/auth", authRouter);  // POST /auth/google
 
 // Simple liveness check; the test above calls this
 app.get("/health", (req, res) => {
