@@ -96,6 +96,10 @@ model Vendor {
   // gets set once a real permit has actually been reviewed.
   permitExpiry DateTime? @map("permit_expiry")
 
+  // Same sign-in fields as Rider, for the vendor app later
+  googleId String? @unique @map("google_id")
+  email  String? @unique
+
   createdAt DateTime @default(now()) @map("created_at")
 
   inventory InventoryStock[]
@@ -163,6 +167,19 @@ model Rider {
   status RiderStatus @default(OFFLINE)
 
   photoUrl String? @map("photo_url")
+
+  // Google's permanent id for this person (the token's "sub"); set at sign-up, never changes
+  googleId String? @unique @map("google_id")
+
+  // Email from Google; optional so existing riders without one still first
+  email String? @unique
+
+  // PENDING until the admin approves; only APPROVED riders get jobs
+  approvalStatus RiderApproval @default(PENDING) @map("approval_status")
+
+  // Expo push token so the backend can notify the rider
+  pushToken String? @map("push-token")
+
   orders Order[]
 
   @@map("riders")
@@ -172,6 +189,13 @@ enum RiderStatus {
   OFFLINE
   AVAILABLE
   ON_DELIVERY
+}
+
+// admin approval for rider. 
+enum RiderApproval {
+  PENDING
+  APPROVED
+  SUSPENDED
 }
 
 // The center of the whole system - everything else exists to support an
