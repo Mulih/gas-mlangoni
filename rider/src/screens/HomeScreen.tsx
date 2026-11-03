@@ -35,7 +35,7 @@ export function HomeScreen({ navigation }: Props) {
     }
 
     return (
-        <SafeAreaView style={styles.safeArea} edges={["top"]}>            {/* top edge only; the tab bar handles the bottom */}
+        <SafeAreaView style={styles.safeArea} edges={["top"]}>            
             {/* Header: avatar | logo | bell. Equal side slots keep the logo centred. */}
             <View style={styles.header}>
                 <View style={styles.headerSide}>
@@ -62,7 +62,7 @@ export function HomeScreen({ navigation }: Props) {
             </View>
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-                <Text style={styles.greeting}>{getGreeting(new Date().getHours())},{"\n"}{name}</Text>   {/* two lines, as on mobile */}
+                <Text style={styles.greeting}>{getGreeting(new Date().getHours())},{"\n"}{name}</Text>
                 <Text style={styles.subtitle}>Ready for the next delivery.</Text>
 
                 {order ? (

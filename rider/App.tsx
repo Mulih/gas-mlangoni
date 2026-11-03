@@ -30,8 +30,8 @@ export default function App() {
 
     return (
         <NavigationContainer>
-            <StatusBar style="dark" />                              {/* dark icons on the white pages */}
-            <RiderTabs />                                           {/* the three tabs */}
+            <StatusBar style="dark" />                              
+            <RiderTabs />                                           
         </NavigationContainer>
     );
 }
