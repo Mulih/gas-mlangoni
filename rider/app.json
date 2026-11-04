@@ -29,7 +29,14 @@
       }
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.256152910701-8ctescc9ikste2hdajh7qiqi55s1jdm4"
+        }
+      ]
     ]
   }
 }
