@@ -1,8 +1,9 @@
-import { View, Text, StyleSheet, Pressable, Alert, ScrollView, Linking } from "react-native"; // building blocks, Alert = native popup
+import { View, Text, StyleSheet, Pressable, Alert, ScrollView } from "react-native"; // building blocks, Alert = native popup
 import { SafeAreaView } from "react-native-safe-area-context";       // keeps content below the status bar
 import { Ionicons } from "@expo/vector-icons";                       // icon set
 import { Card } from "../components/Card";                           // the shared white bordered box
-import { RIDER_NAME, RIDER_PHONE } from "../config/rider";           // placeholder identity until rider login exists
+import { useAuth } from "../auth/AuthContext"; 
+import { SUPPORT_PHONE, callSupport } from "../utils/support";                                    // gives us the rider's name
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
@@ -25,20 +26,10 @@ interface MenuSection {
     items: MenuEntry[];       // the rows
 }
 
-// Placeholder number until a real support line exists.
-const SUPPORT_PHONE = "0700 000 000";
 
 // Stand-in for features that don't exist yet.
 function comingSoon(feature: string) {
     Alert.alert(feature, "This feature is coming soon.");
-}
-
-// Opens the phone dialer with the support number filled in.
-function callSupport() {
-    const digits = SUPPORT_PHONE.replace(/\s/g, "");                  // "0700 000 000" -> "0700000000"
-    Linking.openURL(`tel:${digits}`).catch(() =>                      // if the phone cannot dial...
-        Alert.alert("Call support", `Call us on ${SUPPORT_PHONE}`)    // ...show the number instead
-    );
 }
 
 // Menu content lives outside the component so it is not rebuilt on every render.
@@ -106,9 +97,12 @@ function MenuRow({ item, isLast }: { item: MenuEntry; isLast: boolean }) {
 }
 
 export function ProfileScreen() {
-    // There is no rider login yet, so there is nothing to log out of.
+    const { rider, signOut } = useAuth();   // who is signed in, and how to log out
     function handleLogout() {
-        Alert.alert("Log out", "Rider login is coming soon, so there is nothing to log out of yet.");
+        Alert.alert("Log out of Gas Mlangoni", "You wont get new jobs until you sign in again.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Log out", style: "destructive", onPress: () => void signOut() },  // clears the token, back to sign
+        ]);
     }
 
     return (
@@ -121,12 +115,15 @@ export function ProfileScreen() {
                 {/* Identity card: avatar on the left, name and phone on the right */}
                 <Card style={styles.identityCard}>
                     <View style={styles.avatar}>
-                        <Text style={styles.avatarText}>{getInitials(RIDER_NAME)}</Text>
+                        <Text style={styles.avatarText}>{getInitials(rider?.name)}</Text>
                     </View>
                     {/* flex: 1 makes this take the leftover width, so long names cannot push content off-screen */}
                     <View style={styles.identityText}>
-                        <Text style={styles.name} numberOfLines={1}>{RIDER_NAME}</Text>
-                        <Text style={styles.phone}>{RIDER_PHONE}</Text>
+                        <Text style={styles.name} numberOfLines={1}>{rider?.name}</Text>
+                        <Text style={styles.phone}>{rider?.phone}</Text>
+                        {rider?.email ? (
+                            <Text style={styles.phone} numberOfLines={1}>{rider?.email}</Text>
+                        ) : null}
                     </View>
                 </Card>
 

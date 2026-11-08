@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";                            // ico
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs"; // props a tab screen receives
 import type { RiderTabParamList } from "../navigation/types";
 import { useCurrentOrder } from "../hooks/useCurrentOrder";               // the polling hook from earlier
-import { RIDER_NAME } from "../config/rider";
+import { useAuth } from "../auth/AuthContext";                                     // gives us the rider's name
 import { getGreeting, firstName } from "../utils/greeting";
 import { formatKsh } from "../utils/format";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -20,8 +20,9 @@ const STATUS_LABELS: Record<string, string> = { ASSIGNED: "Assigned", EN_ROUTE: 
 
 export function HomeScreen({ navigation }: Props) {
     const { order, offline } = useCurrentOrder();                         // current delivery + connection state
-    const name = firstName(RIDER_NAME);                                   // "Test Rider" -> "Test"
-    const avatarLetter = name.charAt(0).toUpperCase() || "R";             // initial for the avatar, "R" for Rider as a fallback
+    const { rider } = useAuth();   
+    const name = firstName(rider?.name);                                   // "Test Rider" -> "Test"
+    const avatarLetter = name.charAt(0).toUpperCase() || "R";       // initial for the avatar, "R" for Rider as a fallback
 
     // Opens the customer's location in whichever map app the phone uses.
     function openMaps() {

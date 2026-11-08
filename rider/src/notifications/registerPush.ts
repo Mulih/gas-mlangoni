@@ -1,37 +1,32 @@
-import * as Notifications from "expo-notifications";    // push notification API
-import * as Device from "expo-device";  // tells if it a real phone
-import AsynStorage from "@react-native-async-storage/async-storage";    // small on-device storage
-import { API_BASE_URL } from "../api/config";       // backend address
-import { RIDER_ID } from "../config/rider";         // which rider owns this token
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import AsyncStorage from "@react-native-async-storage/async-storage";   // fine here: a push token isn't a secret
+import { apiFetch } from "../api/client";
 
-// Decides how a notification behaves if it arrives while the app is open (runs when this file is imported).
+// How a notification behaves while the app is open (runs when this file is first imported)
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
-        shouldShowBanner: true,     // pop a banner at the top
-        shouldShowList: true,       // keep it in the notification list
-        shouldPlaySound: true,      // play the sound
-        shouldSetBadge: false,      // leave the app icon badge alone
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
     }),
 });
 
-// Asks permission, gets this phone's push token and sends it to the backend once.
-export async function registerForPushNotifications() {
+// Ask permission, get this phone's push token, and send it to the backend once per rider
+export async function registerForPushNotifications(riderId: string) {
     try {
-        if (!Device.isDevice) return;       // emulators cannot get push tokens
-        const { status } = await Notifications.requestPermissionsAsync();   // ask the rider to allow notifications
-        if (status !== "granted") return;       // they said no, so stop quietly
-        const { data: token } = await Notifications.getExpoPushTokenAsync();    // this phone's Expo push token
-        const cached = await AsynStorage.getItem("push_token");     // the token we last sent successfully
-        if (cached === token) return;       // unchanged, nothing to send
+        if (!Device.isDevice) return;                                       // emulators can't get push tokens
+        const { status } = await Notifications.requestPermissionsAsync();
+        if (status !== "granted") return;                                   // rider said no
+        const { data: token } = await Notifications.getExpoPushTokenAsync();
 
-        const res = await fetch(`${API_BASE_URL}/riders/${RIDER_ID}/push-token`, {
-            method: "PATCH",        // update one field on the rider
-            headers: { "Content-Type": "application/json" },        // we are sending JSON
-            body: JSON.stringify({ pushToken: token }),     // the body the backend expects
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`); // do not cache a token the server rejected
-        await AsynStorage.setItem("push-token", token);     // remember it, only send changes
+        const cacheKey = `push_token_${riderId}`;                           // per rider, so a new account on this phone re-sends
+        if ((await AsyncStorage.getItem(cacheKey)) === token) return;       // already sent this exact token
+
+        await apiFetch("/riders/me/push-token", { method: "PATCH", body: { pushToken: token } }); // the token says which rider
+        await AsyncStorage.setItem(cacheKey, token);                        // only cache what the server accepted
     } catch (err) {
-        console.warn("Push registration failed:", err);     // log it instead of crashing the app
+        console.warn("Push registration failed:", err);                     // log, never crash the app
     }
 }
