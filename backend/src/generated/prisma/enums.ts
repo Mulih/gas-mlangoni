@@ -80,3 +80,19 @@ export const OrderType = {
 } as const
 
 export type OrderType = (typeof OrderType)[keyof typeof OrderType]
+
+
+export const OtpPurpose = {
+  SIGN_IN: 'SIGN_IN',
+  RIDER_PHONE: 'RIDER_PHONE'
+} as const
+
+export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose]
+
+
+export const UserType = {
+  CUSTOMER: 'CUSTOMER',
+  RIDER: 'RIDER'
+} as const
+
+export type UserType = (typeof UserType)[keyof typeof UserType]

@@ -33,6 +33,7 @@ export type RiderMinAggregateOutputType = {
   googleId: string | null
   email: string | null
   approvalStatus: $Enums.RiderApproval | null
+  phoneVerifiedAt: Date | null
   pushToken: string | null
 }
 
@@ -45,6 +46,7 @@ export type RiderMaxAggregateOutputType = {
   googleId: string | null
   email: string | null
   approvalStatus: $Enums.RiderApproval | null
+  phoneVerifiedAt: Date | null
   pushToken: string | null
 }
 
@@ -57,6 +59,7 @@ export type RiderCountAggregateOutputType = {
   googleId: number
   email: number
   approvalStatus: number
+  phoneVerifiedAt: number
   pushToken: number
   _all: number
 }
@@ -71,6 +74,7 @@ export type RiderMinAggregateInputType = {
   googleId?: true
   email?: true
   approvalStatus?: true
+  phoneVerifiedAt?: true
   pushToken?: true
 }
 
@@ -83,6 +87,7 @@ export type RiderMaxAggregateInputType = {
   googleId?: true
   email?: true
   approvalStatus?: true
+  phoneVerifiedAt?: true
   pushToken?: true
 }
 
@@ -95,6 +100,7 @@ export type RiderCountAggregateInputType = {
   googleId?: true
   email?: true
   approvalStatus?: true
+  phoneVerifiedAt?: true
   pushToken?: true
   _all?: true
 }
@@ -180,6 +186,7 @@ export type RiderGroupByOutputType = {
   googleId: string | null
   email: string | null
   approvalStatus: $Enums.RiderApproval
+  phoneVerifiedAt: Date | null
   pushToken: string | null
   _count: RiderCountAggregateOutputType | null
   _min: RiderMinAggregateOutputType | null
@@ -213,6 +220,7 @@ export type RiderWhereInput = {
   googleId?: Prisma.StringNullableFilter<"Rider"> | string | null
   email?: Prisma.StringNullableFilter<"Rider"> | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFilter<"Rider"> | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.DateTimeNullableFilter<"Rider"> | Date | string | null
   pushToken?: Prisma.StringNullableFilter<"Rider"> | string | null
   orders?: Prisma.OrderListRelationFilter
 }
@@ -226,6 +234,7 @@ export type RiderOrderByWithRelationInput = {
   googleId?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   approvalStatus?: Prisma.SortOrder
+  phoneVerifiedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   orders?: Prisma.OrderOrderByRelationAggregateInput
 }
@@ -242,6 +251,7 @@ export type RiderWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumRiderStatusFilter<"Rider"> | $Enums.RiderStatus
   photoUrl?: Prisma.StringNullableFilter<"Rider"> | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFilter<"Rider"> | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.DateTimeNullableFilter<"Rider"> | Date | string | null
   pushToken?: Prisma.StringNullableFilter<"Rider"> | string | null
   orders?: Prisma.OrderListRelationFilter
 }, "id" | "phone" | "googleId" | "email">
@@ -255,6 +265,7 @@ export type RiderOrderByWithAggregationInput = {
   googleId?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   approvalStatus?: Prisma.SortOrder
+  phoneVerifiedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.RiderCountOrderByAggregateInput
   _max?: Prisma.RiderMaxOrderByAggregateInput
@@ -273,6 +284,7 @@ export type RiderScalarWhereWithAggregatesInput = {
   googleId?: Prisma.StringNullableWithAggregatesFilter<"Rider"> | string | null
   email?: Prisma.StringNullableWithAggregatesFilter<"Rider"> | string | null
   approvalStatus?: Prisma.EnumRiderApprovalWithAggregatesFilter<"Rider"> | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Rider"> | Date | string | null
   pushToken?: Prisma.StringNullableWithAggregatesFilter<"Rider"> | string | null
 }
 
@@ -285,6 +297,7 @@ export type RiderCreateInput = {
   googleId?: string | null
   email?: string | null
   approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
   orders?: Prisma.OrderCreateNestedManyWithoutRiderInput
 }
@@ -298,6 +311,7 @@ export type RiderUncheckedCreateInput = {
   googleId?: string | null
   email?: string | null
   approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRiderInput
 }
@@ -311,6 +325,7 @@ export type RiderUpdateInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUpdateManyWithoutRiderNestedInput
 }
@@ -324,6 +339,7 @@ export type RiderUncheckedUpdateInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUncheckedUpdateManyWithoutRiderNestedInput
 }
@@ -337,6 +353,7 @@ export type RiderCreateManyInput = {
   googleId?: string | null
   email?: string | null
   approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
 }
 
@@ -349,6 +366,7 @@ export type RiderUpdateManyMutationInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
@@ -361,6 +379,7 @@ export type RiderUncheckedUpdateManyInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
@@ -373,6 +392,7 @@ export type RiderCountOrderByAggregateInput = {
   googleId?: Prisma.SortOrder
   email?: Prisma.SortOrder
   approvalStatus?: Prisma.SortOrder
+  phoneVerifiedAt?: Prisma.SortOrder
   pushToken?: Prisma.SortOrder
 }
 
@@ -385,6 +405,7 @@ export type RiderMaxOrderByAggregateInput = {
   googleId?: Prisma.SortOrder
   email?: Prisma.SortOrder
   approvalStatus?: Prisma.SortOrder
+  phoneVerifiedAt?: Prisma.SortOrder
   pushToken?: Prisma.SortOrder
 }
 
@@ -397,6 +418,7 @@ export type RiderMinOrderByAggregateInput = {
   googleId?: Prisma.SortOrder
   email?: Prisma.SortOrder
   approvalStatus?: Prisma.SortOrder
+  phoneVerifiedAt?: Prisma.SortOrder
   pushToken?: Prisma.SortOrder
 }
 
@@ -438,6 +460,7 @@ export type RiderCreateWithoutOrdersInput = {
   googleId?: string | null
   email?: string | null
   approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
 }
 
@@ -450,6 +473,7 @@ export type RiderUncheckedCreateWithoutOrdersInput = {
   googleId?: string | null
   email?: string | null
   approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
 }
 
@@ -478,6 +502,7 @@ export type RiderUpdateWithoutOrdersInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
@@ -490,6 +515,7 @@ export type RiderUncheckedUpdateWithoutOrdersInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
@@ -533,6 +559,7 @@ export type RiderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   googleId?: boolean
   email?: boolean
   approvalStatus?: boolean
+  phoneVerifiedAt?: boolean
   pushToken?: boolean
   orders?: boolean | Prisma.Rider$ordersArgs<ExtArgs>
   _count?: boolean | Prisma.RiderCountOutputTypeDefaultArgs<ExtArgs>
@@ -547,6 +574,7 @@ export type RiderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   googleId?: boolean
   email?: boolean
   approvalStatus?: boolean
+  phoneVerifiedAt?: boolean
   pushToken?: boolean
 }, ExtArgs["result"]["rider"]>
 
@@ -559,6 +587,7 @@ export type RiderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   googleId?: boolean
   email?: boolean
   approvalStatus?: boolean
+  phoneVerifiedAt?: boolean
   pushToken?: boolean
 }, ExtArgs["result"]["rider"]>
 
@@ -571,10 +600,11 @@ export type RiderSelectScalar = {
   googleId?: boolean
   email?: boolean
   approvalStatus?: boolean
+  phoneVerifiedAt?: boolean
   pushToken?: boolean
 }
 
-export type RiderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "phone" | "status" | "photoUrl" | "googleId" | "email" | "approvalStatus" | "pushToken", ExtArgs["result"]["rider"]>
+export type RiderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "phone" | "status" | "photoUrl" | "googleId" | "email" | "approvalStatus" | "phoneVerifiedAt" | "pushToken", ExtArgs["result"]["rider"]>
 export type RiderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orders?: boolean | Prisma.Rider$ordersArgs<ExtArgs>
   _count?: boolean | Prisma.RiderCountOutputTypeDefaultArgs<ExtArgs>
@@ -596,6 +626,7 @@ export type $RiderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     googleId: string | null
     email: string | null
     approvalStatus: $Enums.RiderApproval
+    phoneVerifiedAt: Date | null
     pushToken: string | null
   }, ExtArgs["result"]["rider"]>
   composites: {}
@@ -1029,6 +1060,7 @@ export interface RiderFieldRefs {
   readonly googleId: Prisma.FieldRef<"Rider", 'String'>
   readonly email: Prisma.FieldRef<"Rider", 'String'>
   readonly approvalStatus: Prisma.FieldRef<"Rider", 'RiderApproval'>
+  readonly phoneVerifiedAt: Prisma.FieldRef<"Rider", 'DateTime'>
   readonly pushToken: Prisma.FieldRef<"Rider", 'String'>
 }
     

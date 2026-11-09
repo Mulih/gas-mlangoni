@@ -394,10 +394,6 @@ export type EnumPermitStatusFieldUpdateOperationsInput = {
   set?: $Enums.PermitStatus
 }
 
-export type NullableDateTimeFieldUpdateOperationsInput = {
-  set?: Date | string | null
-}
-
 export type VendorCreateNestedOneWithoutInventoryInput = {
   create?: Prisma.XOR<Prisma.VendorCreateWithoutInventoryInput, Prisma.VendorUncheckedCreateWithoutInventoryInput>
   connectOrCreate?: Prisma.VendorCreateOrConnectWithoutInventoryInput
