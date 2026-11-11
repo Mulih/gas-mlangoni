@@ -2,50 +2,59 @@ import { useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
-import { ApiError } from "../api/client";
+import { authErrorMessage, errorCode } from "../auth/errors";
+import { ConfirmPhoneScreen } from "./ConfirmPhoneScreen";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
 import { type } from "../theme/typography";
 
-const PHONE_PATTERN = /^\+254\d{9}$/;                          // same rule as the backend, checked here first
-const PHONE_HINT = "Enter your number as +2547XXXXXXXX";      // exact copy from the spec
-const PHONE_TAKEN = "This phone number is already registered.";
-const NO_CONNECTION = "No connection. Check your internet and try again.";
+const PHONE_HINT = "Enter a valid Safaricom or Airtel number, like 0712 345 678.";
+
+// Accepts the ways people really type a Kenyan number ("0712 345 678", "712345678",
+// "+254 712 345 678") and returns +254XXXXXXXXX, or null if it can't be one.
+// The backend checks again; this just saves a round trip and gives one form to display.
+function toKenyanPhone(input: string): string | null {
+    const digits = input.replace(/\D/g, "").replace(/^(254|0)/, "");
+    return /^[17]\d{8}$/.test(digits) ? `+254${digits}` : null;
+}
 
 export function CompleteProfileScreen() {
-    const { completeProfile, signOut } = useAuth();
-    const [name, setName] = useState("");
+    const { requestPhoneCode, googleName, signOut } = useAuth();
+    const [name, setName] = useState(googleName ?? "");                 // from the Google account; still editable
     const [phone, setPhone] = useState("+254");                          // pre-filled country code
     const [nameError, setNameError] = useState<string | null>(null);    // shown under the name field
     const [phoneError, setPhoneError] = useState<string | null>(null);  // shown under the phone field
     const [formError, setFormError] = useState<string | null>(null);    // shown above the button
     const [busy, setBusy] = useState(false);
+    // Set once the SMS has gone out: what the code step needs. null = still on the form.
+    const [pending, setPending] = useState<{ name: string; phone: string; retryAfterSec: number } | null>(null);
 
     async function handleSubmit() {
         const cleanName = name.trim();                                   // "  Peter " -> "Peter"
-        const cleanPhone = phone.replace(/\s/g, "");                     // allow "+254 712 345 678" while typing
+        const fullPhone = toKenyanPhone(phone);
         setNameError(cleanName ? null : "Enter your name");              // check both fields before sending
-        setPhoneError(PHONE_PATTERN.test(cleanPhone) ? null : PHONE_HINT);
+        setPhoneError(fullPhone ? null : PHONE_HINT);
         setFormError(null);
-        if (!cleanName || !PHONE_PATTERN.test(cleanPhone)) return;       // don't send a form we know is wrong
+        if (!cleanName || !fullPhone) return;                            // don't send a form we know is wrong
 
         setBusy(true);
         try {
-            await completeProfile(cleanName, cleanPhone);                // success moves the app to Waiting
+            const retryAfterSec = await requestPhoneCode(fullPhone);     // texts the code
+            setPending({ name: cleanName, phone: fullPhone, retryAfterSec });
         } catch (err) {
-            if (err instanceof ApiError) {
-                const code = (err.body as { error?: string } | null)?.error;     // the backend's error word
-                if (err.status === 409 && code === "phone already registered") setPhoneError(PHONE_TAKEN);
-                else if (err.status === 400) setPhoneError(PHONE_HINT);
-                else setFormError("Something went wrong. Try again.");          // e.g. already signed up
-            } else {
-                setFormError(NO_CONNECTION);                             // no answer at all: the network
-            }
+            // A problem with the number belongs under the phone field; anything else above the button
+            if (errorCode(err) === "invalid_phone") setPhoneError(PHONE_HINT);
+            else setFormError(authErrorMessage(err));
         } finally {
             setBusy(false);
         }
+    }
+
+    // The form stays mounted in memory (this component), so "Change" comes back to what was typed
+    if (pending) {
+        return <ConfirmPhoneScreen {...pending} onBack={() => setPending(null)} />;
     }
 
     return (
@@ -62,6 +71,7 @@ export function CompleteProfileScreen() {
                     style={[styles.input, nameError && styles.inputError]}
                     autoComplete="name"
                     textContentType="name"
+                    maxLength={60}                       // same limit as the backend
                     accessibilityLabel="Full name"
                     editable={!busy}
                 />
@@ -78,14 +88,18 @@ export function CompleteProfileScreen() {
                     accessibilityLabel="M-Pesa phone number"
                     editable={!busy}
                 />
-                {phoneError ? <Text style={styles.fieldError}>{phoneError}</Text> : null}
+                {phoneError ? (
+                    <Text style={styles.fieldError}>{phoneError}</Text>
+                ) : (
+                    <Text style={styles.fieldHint}>We'll text a code to confirm it's yours.</Text>
+                )}
 
                 {formError ? (
                     <Text style={styles.formError} accessibilityRole="alert">{formError}</Text>
                 ) : null}
 
                 <View style={styles.button}>
-                    <PrimaryButton title={busy ? "Sending…" : "Send for approval"} onPress={handleSubmit} disabled={busy} />
+                    <PrimaryButton title={busy ? "Sending…" : "Send code"} onPress={handleSubmit} disabled={busy} />
                 </View>
 
                 {/* escape hatch if they picked the wrong Google account */}
@@ -115,6 +129,7 @@ const styles = StyleSheet.create({
     },
     inputError: { borderColor: colors.error },                                  // red border on a field with an error
     fieldError: { ...type.caption, color: colors.error, marginTop: spacing[1] },
+    fieldHint: { ...type.caption, color: colors.textMuted, marginTop: spacing[1] },
     formError: { ...type.label, color: colors.error, marginTop: spacing[5] },
     button: { marginTop: spacing[6] },
     link: { alignSelf: "center", marginTop: spacing[5], minHeight: 44, justifyContent: "center" },
