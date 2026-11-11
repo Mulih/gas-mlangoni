@@ -10,9 +10,8 @@ vi.mock("../src/lib/prisma", () => ({
 }));
 
 import { prisma } from "../src/lib/prisma";                                   // the fake from vi.mock above
-import { signRoleToken } from "../src/modules/auth/tokens";                   // not written yet, so the test fails
+import { signAccessToken, signSignupToken } from "../src/modules/auth/tokens";
 import { requireRole, requireApproved, requireAdmin } from "../src/middleware/roleAuth"; // not written yet
-import { signCustomerToken } from "../src/middleware/auth";                   // existing customer token, for the wrong-role case
 
 const findRider = vi.mocked(prisma.rider.findUnique);   // typed handle on the fake, so we can say what it returns
 
@@ -23,7 +22,7 @@ t.get("/a", requireAdmin, (_req, res) => res.json({ ok: true }));
 
 // Sends GET path with a valid rider token for rider "r-1"
 const asRider = (path: string) =>
-    request(t).get(path).set("Authorization", `Bearer ${signRoleToken({ sub: "r-1", role: "rider" })}`);
+    request(t).get(path).set("Authorization", `Bearer ${signAccessToken({ sub: "r-1", role: "rider", sid: "s-9" })}`);
 
 beforeEach(() => findRider.mockReset());                                     // each test sets its own database answer
 afterEach(() => { process.env.ADMIN_API_KEY = "test-admin-key"; });          // undo any test that removed the key
@@ -39,13 +38,18 @@ describe("requireRole", () => {
     });
 
     it("rejects a google token (signed in, not signed up) with 403", async () => {
-        const tok = signRoleToken({ sub: "g-1", role: "google", email: "a@b.co" });
+        const tok = signSignupToken({ sub: "g-1", email: "a@b.co" });
         expect((await request(t).get("/r").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
     });
 
     it("rejects a customer token with 403", async () => {
-        const tok = signCustomerToken("c-1");                                    // valid token, wrong kind of user
+        const tok = signAccessToken({ sub: "c-1", role: "customer", sid: "s-1" }); // valid token, wrong kind of user
         expect((await request(t).get("/r").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
+    });
+
+    it("rejects an old-style customer token (no role) with 403", async () => {
+        const old = jwt.sign({ customerId: "c-1" }, "test-secret");               // what POST /customers used to hand out
+        expect((await request(t).get("/r").set("Authorization", `Bearer ${old}`)).status).toBe(403);
     });
 });
 

@@ -1,15 +1,16 @@
-import { Router, type Response } from "express";
+import { Router } from "express";
 import { rateLimit, HOUR, type AugmentedRequest } from "express-rate-limit";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "./authSchemas";
 import { verifyGoogleIdToken, InvalidGoogleTokenError } from "./googleVerifier";
-import { signRoleToken } from "./tokens";
+import { signSignupToken } from "./tokens";
 import { riderProfileSelect } from "../riders/riderProfile";
 import { normalisePhone } from "./phone";
 import { requestOtp, verifyOtp, consumeOtp, OtpError } from "./otp";
 import { createSession, rotateSession, revokeSession, SessionError } from "./sessions";
 import { smsSenderFromEnv, type SmsSender } from "./sms";
+import { sendOtpError } from "./otpResponse";
 
 export const authRouter = Router();
 
@@ -32,19 +33,6 @@ const otpIpLimiter = rateLimit({
         res.status(429).json({ error: "rate_limited", retryAfterSec: Math.ceil((resetMs - Date.now()) / 1000) });
     },
 });
-
-// HTTP status for each OTP error code; the code itself goes in the body for the app
-const OTP_STATUS: Record<OtpError["code"], number> = {
-    invalid_code: 400,
-    code_expired: 400,
-    too_many_attempts: 429,
-    rate_limited: 429,
-    sms_failed: 502,
-};
-
-function sendOtpError(res: Response, err: OtpError) {
-    return res.status(OTP_STATUS[err.code]).json({ error: err.code, ...err.extra });
-}
 
 // Fields of a customer that are safe to send to the app
 const customerSelect = { id: true, phone: true, name: true, email: true } as const;
@@ -69,13 +57,15 @@ authRouter.post("/google", validate(googleSignInSchema), async (req, res) => {
     });
 
     if (rider) {
-        // signed up already: a rider token. Approval is checked per request by requireApproved, not here.
-        return res.json({ token: signRoleToken({ sub: rider.id, role: "rider" }), rider });
+        // Signed up already: open a session, the same kind customers get.
+        // Approval is checked per request by requireApproved, not here.
+        const tokens = await createSession(prisma, { userType: "RIDER", userId: rider.id });
+        return res.json({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, rider });
     }
 
-    // Not signed up yet: a google token that only allows the sign-up route
+    // Not signed up yet: a short sign-up token that only opens POST /riders/me
     res.json({
-        token: signRoleToken({ sub: identity.googleId, role: "google", email: identity.email }),
+        signupToken: signSignupToken({ sub: identity.googleId, email: identity.email }),
         rider: null,
     });
 });

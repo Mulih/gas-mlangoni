@@ -6,6 +6,12 @@ vi.mock("../src/lib/prisma", () => ({
     prisma: { rider: { findUnique: vi.fn() } },
 }));
 
+// Fake the session service (it has its own tests)
+vi.mock("../src/modules/auth/sessions", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../src/modules/auth/sessions")>()),
+    createSession: vi.fn(),
+}));
+
 // Fake our verifier, but keep the real InvalidGoogleTokenError class so `instanceof` still works in the route
 vi.mock("../src/modules/auth/googleVerifier", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../src/modules/auth/googleVerifier")>()),
@@ -16,13 +22,17 @@ import { app } from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { verifyGoogleIdToken, InvalidGoogleTokenError } from "../src/modules/auth/googleVerifier";
 import { verifyRoleToken } from "../src/modules/auth/tokens";
+import { createSession } from "../src/modules/auth/sessions";
 
 const verifyGoogle = vi.mocked(verifyGoogleIdToken);   // typed handles on the fakes
 const findRider = vi.mocked(prisma.rider.findUnique);
+const openSession = vi.mocked(createSession);
 
 beforeEach(() => {
     verifyGoogle.mockReset();
     findRider.mockReset();
+    openSession.mockReset();
+    openSession.mockResolvedValue({ accessToken: "acc", refreshToken: "ref", sessionId: "s-1" });
     verifyGoogle.mockResolvedValue({ googleId: "g-1", email: "a@b.co" });   // default: Google says this is g-1
 });
 
@@ -34,20 +44,22 @@ it("returns 401 when Google rejects the token", async () => {
     expect((await signIn({ idToken: "tok", role: "rider" })).status).toBe(401);
 });
 
-it("returns rider: null and a google token for an account that hasn't signed up", async () => {
+it("returns rider: null and a sign-up token for an account that hasn't signed up", async () => {
     findRider.mockResolvedValue(null);                                    // no rider with this Google id
     const res = await signIn({ idToken: "tok", role: "rider" });
     expect(res.status).toBe(200);
     expect(res.body.rider).toBeNull();
-    expect(verifyRoleToken(res.body.token)).toMatchObject({ sub: "g-1", role: "google", email: "a@b.co" });
+    expect(verifyRoleToken(res.body.signupToken)).toMatchObject({ sub: "g-1", role: "google", email: "a@b.co" });
+    expect(openSession).not.toHaveBeenCalled();                           // no session until they've signed up
 });
 
-it("returns the rider and a rider token for an account that has signed up", async () => {
+it("returns the rider and a session for an account that has signed up", async () => {
     findRider.mockResolvedValue({ id: "r-1", name: "Peter", approvalStatus: "PENDING" } as never);
     const res = await signIn({ idToken: "tok", role: "rider" });
     expect(res.status).toBe(200);
     expect(res.body.rider.id).toBe("r-1");
-    expect(verifyRoleToken(res.body.token)).toMatchObject({ sub: "r-1", role: "rider" });
+    expect(res.body).toMatchObject({ accessToken: "acc", refreshToken: "ref" });
+    expect(openSession).toHaveBeenCalledWith(expect.anything(), { userType: "RIDER", userId: "r-1" });
     expect(findRider).toHaveBeenCalledWith(expect.objectContaining({ where: { googleId: "g-1" } })); // looked up by Google id
 });
 

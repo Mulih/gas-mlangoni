@@ -1,5 +1,4 @@
 // fake values for tests only
-// auth.ts throws import time if JWT_SECRET is missing, so this must be set first
 process.env.JWT_SECRET = "test-secret";     // signs tokens during tests
 process.env.GOOGLE_WEB_CLIENT_ID = "test-web-client"; // used to verify Google ID tokens during tests
 process.env.ADMIN_API_KEY = "test-admin-key"; // used to verify admin API requests during tests

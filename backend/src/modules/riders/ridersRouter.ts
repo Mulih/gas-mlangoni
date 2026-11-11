@@ -2,36 +2,58 @@ import { Router } from "express";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { requireRole, requireApproved, requireAdmin } from "../../middleware/roleAuth";
-import { signRoleToken } from "../auth/tokens";
+import { normalisePhone } from "../auth/phone";
+import { verifyOtp, consumeOtp, OtpError } from "../auth/otp";
+import { sendOtpError } from "../auth/otpResponse";
+import { createSession } from "../auth/sessions";
 import { riderProfileSelect } from "./riderProfile";
 import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema } from "./ridersSchemas";
 
 export const ridersRouter = Router();
 
-// POST /riders/me: sign-up. Needs a "google" token (signed in, not yet a rider).
+// POST /riders/me: sign-up. Needs a "google" sign-up token (signed in, not yet a rider)
+// and the SMS code that proves the M-Pesa number is theirs.
 // requireRole runs before validate, so a caller with no token gets 401, not a body error.
 ridersRouter.post("/me", requireRole("google"), validate(signUpRiderSchema), async (req, res) => {
-    const { name, phone } = req.body;                 // checked by validate()
+    const { name, code } = req.body;                  // checked by validate()
     const googleId = req.auth!.sub;                   // who Google said this is, from our token
     const email = req.auth!.email;                    // Google's verified email, from our token
 
+    const phone = normalisePhone(req.body.phone);     // same normaliser the code was requested with
+    if (!phone) return res.status(400).json({ error: "invalid_phone" });
+
     // One rider per Google account
     if (await prisma.rider.findUnique({ where: { googleId } })) {
-        return res.status(409).json({ error: "already signed up" });
-    }
-    // Phone is unique; check it ourselves so the app gets a clear 409, not the error handler's 400
-    if (await prisma.rider.findUnique({ where: { phone } })) {
-        return res.status(409).json({ error: "phone already registered" });
+        return res.status(409).json({ error: "already_signed_up" });
     }
 
-    // approvalStatus isn't set: the schema's @default(PENDING) applies
-    const rider = await prisma.rider.create({
-        data: { name, phone, googleId, email },
-        select: riderProfileSelect,                   // only the safe fields go back
-    });
+    try {
+        const { challengeId } = await verifyOtp(phone, "RIDER_PHONE", code);
 
-    // Swap the google token for a rider token, so the app can call /riders/me straight away
-    res.status(201).json({ token: signRoleToken({ sub: rider.id, role: "rider" }), rider });
+        // Only checked AFTER the code proves they hold this number, so nobody can
+        // use sign-up to find out which numbers belong to riders.
+        if (await prisma.rider.findUnique({ where: { phone } })) {
+            return res.status(409).json({ error: "phone_taken" });
+        }
+
+        // Using the code, creating the rider and opening the session commit together
+        const result = await prisma.$transaction(async (tx) => {
+            await consumeOtp(tx, challengeId);
+            // approvalStatus isn't set: the schema's @default(PENDING) applies
+            const rider = await tx.rider.create({
+                data: { name, phone, googleId, email, phoneVerifiedAt: new Date() },
+                select: riderProfileSelect,           // only the safe fields go back
+            });
+            const tokens = await createSession(tx, { userType: "RIDER", userId: rider.id });
+            return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, rider };
+        });
+
+        // The sign-up token is replaced by a real session, so the app can call /riders/me straight away
+        res.status(201).json(result);
+    } catch (err) {
+        if (err instanceof OtpError) return sendOtpError(res, err);
+        throw err;
+    }
 });
 
 // GET /riders/me: the signed-in rider's profile, whatever their approval status

@@ -1,10 +1,11 @@
-import { trim, z } from "zod";
+import { z } from "zod";
 
 export const signUpRiderSchema = z.object({
-    name: z.string().trim().min(1, "name is required"),
-    // Same E.164-style Kenyan format we enforce for Customer.phone
-    // consistent validation rule whenever a phone number is collected.
-    phone: z.string().regex(/^\+254\d{9}$/, "phone must be the format +2547XXXXXXXX"),
+    name: z.string().trim().min(1, "name is required").max(60),
+    // Normalised in the route (like /auth/otp/request), so it answers with the stable invalid_phone code
+    phone: z.string(),
+    // The SMS code sent to that phone with purpose RIDER_PHONE
+    code: z.string().regex(/^\d{6}$/, "code must be 6 digits"),
 });
 
 export const RegisterPushTokenSchema = z.object({ pushToken: z.string().min(1) });

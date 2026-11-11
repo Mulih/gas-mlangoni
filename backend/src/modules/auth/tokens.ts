@@ -8,7 +8,7 @@ export interface RoleTokenPayload {
     sub: string;    // who: the rider id, or the Google id for a "google" token
     role: Role;     // what kind of user they are
     email?: string;  // only present for "google" tokens, so we can show the email in the signup form
-    sid?: string;   // the Session row behind a short access token; absent on the old 30-day tokens
+    sid?: string;   // the Session row behind an access token; absent on a "google" sign-up token
 }
 
 // Short-lived token for a signed-in customer or rider. The app swaps its refresh token
@@ -24,9 +24,10 @@ function secret(): string {
     return s;
 }
 
-// Creates a token that expires in 30 days, like the customer token
-export function signRoleToken(payload: RoleTokenPayload): string {
-    return jwt.sign(payload, secret(), { expiresIn: "30d" });
+// Token for someone who signed in with Google but hasn't signed up as a rider yet.
+// It only opens the sign-up route, and lasts 15 minutes: long enough to fill in the form.
+export function signSignupToken(payload: { sub: string; email: string }): string {
+    return jwt.sign({ ...payload, role: "google" }, secret(), { expiresIn: "15m" });
 }
 
 // Checks the signature and expiry, then returns what's inside.

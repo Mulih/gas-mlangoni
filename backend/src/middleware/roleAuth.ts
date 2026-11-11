@@ -1,9 +1,10 @@
 import { timingSafeEqual } from "node:crypto";                          // compares secrets without leaking timing
 import type { Request, Response, NextFunction } from "express";
+import * as Sentry from "@sentry/node";                                 // tags errors with the user id
 import { prisma } from "../lib/prisma";                                 // to look up the rider's approval status
 import { verifyRoleToken, type Role, type RoleTokenPayload } from "../modules/auth/tokens";  // checks the token and reads its payload
 
-// Teach TypeScript that a request can carry the checked token (same trick as customerId in auth.ts)
+// Teach TypeScript that a request can carry the checked token
 declare global {
     namespace Express {
         interface Request {
@@ -30,6 +31,7 @@ export function requireRole(role: Role) {
             return res.status(403).json({ error: "Access denied" });             // valid token, wrong kind of user
         }
         req.auth = payload as RoleTokenPayload;                                  // later handlers read req.auth.sub
+        Sentry.setUser({ id: payload.sub });                                     // errors in this request show which user hit them (id only, no PII)
         next();                                                                  // let the request continue
     };
 }
