@@ -6,7 +6,7 @@ export function getGreeting(hour: number): string {
 }
 
 // First word of a full name: "Alvin Mulih" -> "Alvin". Returns "" when there is no name.
-export function firstName(name?: string): string {
-    // ?? "" covers undefined; split(/\s+/) cuts on any run of spaces; [0] takes the first piece.
+export function firstName(name?: string | null): string {
+    // ?? "" covers undefined and null; split(/\s+/) cuts on any run of spaces; [0] takes the first piece.
     return (name ?? "").trim().split(/\s+/)[0] ?? "";
 }

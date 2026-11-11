@@ -71,8 +71,8 @@ const MENU_SECTIONS: MenuSection[] = [
 ]
 
 // Turns "Alvin Mulih" into "AM"; falls back to "G" when there is no name.
-function getInitials(name?: string) {
-    const initials = (name ?? "")   // use "" if name is undefined, so .trim() can't crash
+function getInitials(name?: string | null) {
+    const initials = (name ?? "")   // use "" if name is undefined or null, so .trim() can't crash
         .trim()                     // remove spaces at both ends
         .split(/\s+/)               // split on any run of spaces -> ["Alvin", "Mulih"]
         .filter(Boolean)            // drop empty strings left by odd spacing
@@ -114,7 +114,7 @@ function MenuRow({ item, isLast }: { item: MenuEntry; isLast: boolean }) {
 }
 
 export function ProfileScreen() {
-    // customer = who is logged in (id, name, token); logout = clears them and returns to onboarding.
+    // customer = who is logged in (id, phone, name); logout = ends the session and returns to onboarding.
     const { customer, logout } = useCustomer();
 
     function handleLogout() {

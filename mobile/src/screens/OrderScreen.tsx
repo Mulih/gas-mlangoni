@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextI
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import type { RootStackParamList } from "../navigation/types";
-import { useCustomer } from "../context/CustomerContext";
 import { AddressAutocomplete } from "../components/AddressAutocomplete";
 import { api, ApiError } from "../api/client";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -37,7 +36,6 @@ const SIZE_DESCRIPTIONS: Record<string, string> = {
 };
 
 export function OrderScreen({ navigation }: Props) {
-    const { customer } = useCustomer();
     const [orderType, setOrderType] = useState<"REFILL" | "NEW_CYLINDER">("REFILL");
     const [catalog, setCatalog] = useState<CatalogItem[]>([]);
     const [addresses, setAddresses] = useState<Address[]>([]);
@@ -56,7 +54,7 @@ export function OrderScreen({ navigation }: Props) {
                 // no reason to fetch them one after another
                 const [catalogData, customerData] = await Promise.all([
                     api.get<CatalogItem[]>(`/vendors/${VENDOR_ID}/inventory`),
-                    api.get<CustomerWithAddresses>(`/customers/${customer!.id}`),
+                    api.get<CustomerWithAddresses>("/customers/me"),
                 ]);
                 setCatalog(catalogData);
                 setAddresses(customerData.addresses);
@@ -80,7 +78,7 @@ export function OrderScreen({ navigation }: Props) {
         setSubmitting(true);
         setError(null);
         try {
-            const order = await api.post<{ id: string; totalAmount: string }>(`/customers/${customer!.id}/orders`, {
+            const order = await api.post<{ id: string; totalAmount: string }>("/customers/me/orders", {
                 vendorId: VENDOR_ID, addressId: selectedAddressId,
                 brand: selectedItem.brand, size: selectedItem.size, deliveryMode, orderType,
             });
@@ -172,7 +170,7 @@ export function OrderScreen({ navigation }: Props) {
                       onSelect={async (result) => {
                         try {
                             const address = await api.post<Address>(
-                                `/customers/${customer!.id}/addresses`,
+                                "/customers/me/addresses",
                                 result
                             );
                             setAddresses([...addresses, address]);
