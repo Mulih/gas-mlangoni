@@ -69,9 +69,10 @@ export async function initiateStkPush(req: StkPushRequest): Promise<StkPushResul
     const shortcode = process.env.DARAJA_SHORTCODE;
     const passkey = process.env.DARAJA_PASSKEY;
     const callbackUrl = process.env.DARAJA_CALLBACK_URL;
+    const callbackSecret = process.env.DARAJA_CALLBACK_SECRET;
 
-    if (!shortcode || !passkey || !callbackUrl) {
-        throw new Error("DARAJA_SHORTCODE, DARAJA_PASSKEY, or DARAJA_CALLBACK_URL is not set");
+    if (!shortcode || !passkey || !callbackUrl || !callbackSecret) {
+        throw new Error("DARAJA_SHORTCODE, DARAJA_PASSKEY, DARAJA_CALLBACK_URL, or DARAJA_CALLBACK_SECRET is not set");
     }
 
     const accessToken = await getAccessToken();
@@ -103,7 +104,9 @@ export async function initiateStkPush(req: StkPushRequest): Promise<StkPushResul
             PartyA: req.phone,
             PartyB: shortcode,
             PhoneNumber: req.phone,
-            CallBackURL: callbackUrl,
+            // The secret goes on the end, so only Daraja knows the full address
+            // (paymentsRouter refuses any other). replace() tolerates a trailing "/" in .env.
+            CallBackURL: `${callbackUrl.replace(/\/+$/, "")}/${callbackSecret}`,
             AccountReference: req.accountReference,
             TransactionDesc: `Gas Mlangoni order ${req.orderId}`,
         }),

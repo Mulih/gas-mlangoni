@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
+import { requireAdmin } from "../../middleware/roleAuth";
 import { setCylinderPriceSchema } from "./cylinderPricesSchema";
 
 export const cylinderPricesRouter = Router();
@@ -9,7 +10,8 @@ export const cylinderPricesRouter = Router();
 // an upsert, not a plain create: prices change over time, and re-setting
 // the price for an existing brand+size should update that row, not fail
 // with a duplicate-key error just because one already exists.
-cylinderPricesRouter.post("/", validate(setCylinderPriceSchema), async (req, res) => {
+// Admin only: prices are what customers are charged.
+cylinderPricesRouter.post("/", requireAdmin, validate(setCylinderPriceSchema), async (req, res) => {
     const { brand, size, price } = req.body;
 
     const cylinderPrice = await prisma.cylinderPrice.upsert({

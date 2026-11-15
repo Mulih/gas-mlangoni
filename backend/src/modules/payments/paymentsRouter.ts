@@ -4,10 +4,28 @@ import { darajaCallbackSchema } from "./paymentsSchemas";
 import { assertValidTransition } from "../orders/orderStateMachine";
 import { dispatchOrder } from "../orders/dispatch";
 import * as Sentry from "@sentry/node";
+import { timingSafeEqual } from "node:crypto";
 
 export const paymentsRouter = Router();
 
-paymentsRouter.post("/callback", async (req, res) => {
+// Daraja can't send our tokens, and it doesn't sign its callbacks. So the proof that a
+// callback is really from Daraja is a long random secret in the URL itself: we give Daraja
+// the full URL when starting each payment (see darajaClient), and nobody else knows it.
+function isCallbackSecret(given: string): boolean {
+    const expected = process.env.DARAJA_CALLBACK_SECRET;   // read now, not at import, so tests can change it
+    if (!expected) return false;                           // a missing .env line locks the route
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b); // constant time, like the admin key
+}
+
+paymentsRouter.post<{ secret: string }>("/callback/:secret", async (req, res) => {
+    // Not Daraja: answer like a route that doesn't exist, and touch nothing.
+    // Without this check anyone could post a fake "payment succeeded" and get free gas dispatched.
+    if (!isCallbackSecret(req.params.secret)) {
+        return res.status(404).json({ error: "Not found" });
+    }
+
     // Deliberately NOT using our usual validate() middleware here - that
     // middleware responds 400 on bad input, Daraja needs 200
     // regardless of what we think of the payload, or it'll keep retrying.
