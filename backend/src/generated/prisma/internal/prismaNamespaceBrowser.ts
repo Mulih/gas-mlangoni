@@ -59,7 +59,9 @@ export const ModelName = {
   Rider: 'Rider',
   Order: 'Order',
   Payment: 'Payment',
-  WeightAuditLog: 'WeightAuditLog'
+  WeightAuditLog: 'WeightAuditLog',
+  OtpChallenge: 'OtpChallenge',
+  Session: 'Session'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -82,7 +84,10 @@ export const CustomerScalarFieldEnum = {
   id: 'id',
   phone: 'phone',
   name: 'name',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  googleId: 'googleId',
+  email: 'email',
+  phoneVerifiedAt: 'phoneVerifiedAt'
 } as const
 
 export type CustomerScalarFieldEnum = (typeof CustomerScalarFieldEnum)[keyof typeof CustomerScalarFieldEnum]
@@ -105,6 +110,8 @@ export const VendorScalarFieldEnum = {
   epraPermitNumber: 'epraPermitNumber',
   permitStatus: 'permitStatus',
   permitExpiry: 'permitExpiry',
+  googleId: 'googleId',
+  email: 'email',
   createdAt: 'createdAt'
 } as const
 
@@ -137,7 +144,12 @@ export const RiderScalarFieldEnum = {
   name: 'name',
   phone: 'phone',
   status: 'status',
-  photoUrl: 'photoUrl'
+  photoUrl: 'photoUrl',
+  googleId: 'googleId',
+  email: 'email',
+  approvalStatus: 'approvalStatus',
+  phoneVerifiedAt: 'phoneVerifiedAt',
+  pushToken: 'pushToken'
 } as const
 
 export type RiderScalarFieldEnum = (typeof RiderScalarFieldEnum)[keyof typeof RiderScalarFieldEnum]
@@ -186,6 +198,37 @@ export const WeightAuditLogScalarFieldEnum = {
 } as const
 
 export type WeightAuditLogScalarFieldEnum = (typeof WeightAuditLogScalarFieldEnum)[keyof typeof WeightAuditLogScalarFieldEnum]
+
+
+export const OtpChallengeScalarFieldEnum = {
+  id: 'id',
+  phone: 'phone',
+  purpose: 'purpose',
+  codeHash: 'codeHash',
+  expiresAt: 'expiresAt',
+  attempts: 'attempts',
+  consumedAt: 'consumedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type OtpChallengeScalarFieldEnum = (typeof OtpChallengeScalarFieldEnum)[keyof typeof OtpChallengeScalarFieldEnum]
+
+
+export const SessionScalarFieldEnum = {
+  id: 'id',
+  userType: 'userType',
+  userId: 'userId',
+  refreshTokenHash: 'refreshTokenHash',
+  familyId: 'familyId',
+  replacedAt: 'replacedAt',
+  revokedAt: 'revokedAt',
+  expiresAt: 'expiresAt',
+  pushToken: 'pushToken',
+  lastUsedAt: 'lastUsedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type SessionScalarFieldEnum = (typeof SessionScalarFieldEnum)[keyof typeof SessionScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -73,7 +73,7 @@ export function OnboardingScreen({ navigation }: Props) {
   }
 
   function handleNext() {
-    if (currentIndex === SLIDES.length - 1) navigation.replace("Registration");
+    if (currentIndex === SLIDES.length - 1) navigation.replace("SignIn");
     else listRef.current?.scrollToIndex({ index: currentIndex + 1 });
   }
 
@@ -81,7 +81,7 @@ export function OnboardingScreen({ navigation }: Props) {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.pageCounter}>{currentIndex + 1} / {SLIDES.length}</Text>
-        <Pressable hitSlop={15} onPress={() => navigation.replace("Registration")}>
+        <Pressable hitSlop={15} onPress={() => navigation.replace("SignIn")}>
           <Text style={styles.skipText}>SKIP</Text>
         </Pressable>
       </View>

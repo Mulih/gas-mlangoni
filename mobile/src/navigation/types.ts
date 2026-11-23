@@ -3,7 +3,9 @@
 // parameters."
 export type RootStackParamList = {
     Onboarding: undefined;
-    Registration: undefined;
+    SignIn: undefined;
+    VerifyCode: { phone: string; retryAfterSec: number };   // phone in +254 form; seconds until "Resend" is allowed
+    Name: undefined;
     Main: undefined;
     Order: undefined;
     Payment: { orderId: string; totalAmount: string };

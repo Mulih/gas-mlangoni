@@ -9,7 +9,7 @@ export async function dispatchOrder(orderId: string) {
 
     // simplification: first available rider, no proximity matching
     // - RiderGpsPing not yet implemented
-    const rider = await prisma.rider.findFirst({ where: { status: "AVAILABLE" } });
+    const rider = await prisma.rider.findFirst({ where: { status: "AVAILABLE", approvalStatus: "APPROVED" } });
 
     if (!rider) {
         await prisma.order.update({ where: { id: orderId }, data: { status: "DISPATCH_TIMEOUT" } });

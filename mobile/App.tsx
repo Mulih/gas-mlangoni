@@ -5,7 +5,9 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 // The logged-in customer, shared with every screen through context.
 import { CustomerProvider, useCustomer } from "./src/context/CustomerContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
-import { RegistrationScreen } from "./src/screens/RegistrationScreen";
+import { SignInScreen } from "./src/screens/SignInScreen";
+import { VerifyCodeScreen } from "./src/screens/VerifyCodeScreen";
+import { NameScreen } from "./src/screens/NameScreen";
 import { OrderScreen } from "./src/screens/OrderScreen";
 import { PaymentScreen } from "./src/screens/PaymentScreen";
 import { TrackingScreen } from "./src/screens/TrackingScreen";
@@ -30,7 +32,17 @@ function Navigation() {
     <NavigationContainer>
       {/* Screens have no header by default; the ones that want one switch it on below. */}
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {customer ? (
+        {!customer ? (
+          // Logged out: onboarding, then phone number, then the SMS code.
+          <>
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+            <Stack.Screen name="SignIn" component={SignInScreen} />
+            <Stack.Screen name="VerifyCode" component={VerifyCodeScreen} />
+          </>
+        ) : !customer.name ? (
+          // Signed in for the first time: we know the phone but not the name yet.
+          <Stack.Screen name="Name" component={NameScreen} />
+        ) : (
           // Logged in: the main app. Only these screens exist for a logged-in customer.
           <>
             <Stack.Screen name="Main" component={MainTabs} />
@@ -39,12 +51,6 @@ function Navigation() {
             <Stack.Screen name="Tracking" component={TrackingScreen} options={{ headerShown: true, title: "Track Order" }} />
             {/* New: opened from the Home quick action. */}
             <Stack.Screen name="WeightAudit" component={WeightAuditScreen} options={{ headerShown: true, title: "Weight audit" }} />
-          </>
-        ) : (
-          // Logged out: onboarding and registration only.
-          <>
-            <Stack.Screen name="Onboarding" component={OnboardingScreen} />
-            <Stack.Screen name="Registration" component={RegistrationScreen} />
           </>
         )}
       </Stack.Navigator>

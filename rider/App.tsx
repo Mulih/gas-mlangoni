@@ -1,117 +1,76 @@
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, View, Linking, Pressable } from 'react-native';
-import * as Notifications from "expo-notifications";
-import * as Device from "expo-device";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_BASE_URL } from "./src/api/config";
+import { useEffect } from "react";
+import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { NavigationContainer } from "@react-navigation/native";
+import { SafeAreaProvider } from "react-native-safe-area-context";   // safe areas for screens outside navigation too
+import {
+    useFonts,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+} from "@expo-google-fonts/plus-jakarta-sans";
+import { AuthProvider, useAuth } from "./src/auth/AuthContext";
+import { RiderTabs } from "./src/navigation/RiderTabs";
+import { SignInScreen } from "./src/screens/SignInScreen";
+import { CompleteProfileScreen } from "./src/screens/CompleteProfileScreen";
+import { WaitingScreen } from "./src/screens/WaitingScreen";
+import { OfflineScreen } from "./src/screens/OfflineScreen";
+import { registerForPushNotifications } from "./src/notifications/registerPush";
+import { colors } from "./src/theme/colors";
 
-// One test rider hardcoded since haven't implemented rider login yet
-const RIDER_ID = "44036ea2-7f4a-4c0b-b276-0622dd370353";
+// Picks one screen from the auth state
+function Gate() {
+    const { state, rider } = useAuth();
 
-// Controls how a notification behaves if it arrives while the app 
-// is already open
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
-  }),
-});
+    // Register for push only once the rider is approved (the backend refuses a token before sign-up)
+    useEffect(() => {
+        if (state === "approved" && rider) registerForPushNotifications(rider.id);
+    }, [state, rider?.id]);   // re-run when the state or the signed-in rider changes
 
-interface CurrentOrder {
-  id: string; brand: string; size: string; totalAmount: string;
-  customer: { name?: string; phone: string };
-  address: { estateName: string; gpsLat: number; gpsLng: number };
+    if (state === "loading") {
+        return (
+            <View style={styles.center}>
+                <ActivityIndicator size="large" color={colors.primaryDark} accessibilityLabel="Loading" />
+            </View>
+        );
+    }
+    if (state === "signedOut") return <SignInScreen />;
+    if (state === "needsProfile") return <CompleteProfileScreen />;
+    if (state === "waiting") return <WaitingScreen />;
+    if (state === "offline") return <OfflineScreen />;
+
+    // approved: the tabs, inside navigation
+    return (
+        <NavigationContainer>
+            <RiderTabs />
+        </NavigationContainer>
+    );
 }
 
 export default function App() {
-  const [order, setOrder] = useState<CurrentOrder | null>(null);
-
-  useEffect(() => {
-    registerForPushNotifications();
-    const interval = setInterval(fetchCurrentOrder, 5000);
-    fetchCurrentOrder();
-    return () => clearInterval(interval);
-  }, []);
-
-  async function registerForPushNotifications() {
-    // Physical-device check - push tokens can't be obtained from a
-    // simulator/emulator, this would throw otherwise.
-    if (!Device.isDevice) return;
-
-    const { status } = await Notifications.requestPermissionsAsync();
-    if (status !== "granted") return;
-
-    const { data: token } = await Notifications.getExpoPushTokenAsync();
-
-    // cache locally
-    const cached = await AsyncStorage.getItem("push_token");
-    if (cached === token) return;
-
-    await fetch(`${API_BASE_URL}/riders/${RIDER_ID}/push-token`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pushToken: token }),
+    // Register every weight under the exact names theme/typography.ts uses
+    const [fontsLoaded] = useFonts({
+        PlusJakartaSans_400Regular,
+        PlusJakartaSans_500Medium,
+        PlusJakartaSans_600SemiBold,
+        PlusJakartaSans_700Bold,
+        PlusJakartaSans_800ExtraBold,
     });
-    await AsyncStorage.setItem("push_token", token);
-  }
+    if (!fontsLoaded) return null;   // draw nothing until fonts are ready, so text never flashes in the wrong font
 
-  async function fetchCurrentOrder() {
-    try {
-      const res = await fetch(`${API_BASE_URL}/riders/${RIDER_ID}/current-order`);
-      const data = await res.json();
-      setOrder(data ?? null);
-    } catch {
-
-    }
-  }
-
-  function openMaps() {
-    if (!order) return;
-    // universal geo: URI - opens whichever map app the phone already
-    // has set as default
-    Linking.openURL(`geo:${order.address.gpsLat},${order.address.gpsLng}?q=${order.address.gpsLat},${order.address.gpsLng}`);
-  }
-
-  if (!order) {
     return (
-      <View style={styles.container}>
-        <Text>No active job right now.</Text>
-      </View>
+        <SafeAreaProvider>
+            {/* dark status bar icons on the white pages */}
+            <StatusBar style="dark" />
+            <AuthProvider>
+                <Gate />
+            </AuthProvider>
+        </SafeAreaProvider>
     );
-  }
-
-  return (
-    <View style={styles.container}>
-      <Text style={styles.header}>Current Delivery</Text>
-
-      <View style={styles.card}>
-        <Text style={styles.label}>Deliver</Text>
-        <Text>{order.size} - {order.brand}</Text>
-
-        <Text style={styles.label}>Customer</Text>
-        <Text style={styles.value}>{order.customer.name || "Customer"}</Text>
-        <Text style={styles.value}>{order.customer.phone}</Text>
-
-        <Text style={styles.label}>Address</Text>
-        <Text style={styles.value}>{order.address.estateName}</Text>
-
-        <Text style={styles.label}>Amount</Text>
-        <Text>Ksh {order.totalAmount}</Text>
-      </View>
-
-      <Pressable style={styles.mapsButton} onPress={openMaps}>
-        <Text style={styles.mapsButtonText}>Open in Maps</Text>
-      </Pressable>
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5', padding: 20, justifyContent: 'center' },
-  emptyText: { textAlign: "center", color: "#666" },
-  header: { fontSize: 22, fontWeight: "800", marginBottom: 16 },
-  card: { backgroundColor: "#fff", borderRadius: 14, padding: 20, gap: 4 },
-  label: { fontSize: 11, color: "#999", marginTop: 10 },
-  value: { fontSize: 15, fontWeight: "600", color: "#111" },
-  mapsButton: { backgroundColor: "#FF0000", borderRadius: 14, padding: 16, alignItems: "center", marginTop: 20 },
-  mapsButtonText: { color: "#fff", fontWeight: "700" },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
 });

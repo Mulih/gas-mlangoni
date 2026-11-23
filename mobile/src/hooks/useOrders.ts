@@ -18,7 +18,7 @@ export function useOrders() {
     const reload = useCallback(async () => {
         if (!customer) return;      // nobody logged in yet: nothing to load
         try {
-            setOrders(await api.get<Order[]>(`/customers/${customer.id}/orders`));  // GET and store
+            setOrders(await api.get<Order[]>("/customers/me/orders"));  // GET and store
             setError(null);     // success clears any old error
         } catch (err) {
             setError(err instanceof ApiError ? err.message : "Couldn't load your orders. Check your connection and try again.");

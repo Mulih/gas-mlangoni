@@ -1,11 +1,13 @@
 import { Router } from "express";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
+import { requireAdmin } from "../../middleware/roleAuth";
 import { createVendorSchema, setInventorySchema } from "./vendorsSchemas";
 
 export const vendorsRouter = Router();
 
-vendorsRouter.post("/", validate(createVendorSchema), async (req, res) => {
+// Admin only: requireAdmin runs before validate, so a stranger learns nothing about the body shape
+vendorsRouter.post("/", requireAdmin, validate(createVendorSchema), async (req, res) => {
     const { businessName, epraPermitNumber } = req.body;
 
     // permitStatus isn't set here. It uses the schema's @default(PENDING)
@@ -21,8 +23,10 @@ vendorsRouter.post("/", validate(createVendorSchema), async (req, res) => {
 // POST /vendors/:vendorId/inventory - a vendor reports their current
 // stock for a brand+size. Also an upsert, same reasoning as cylinder
 // prices: restocking updates the existing. row rather than erroring.
+// Admin only until vendors have their own sign-in; then it becomes the vendor's own route.
 vendorsRouter.post<{ vendorId: string }>(
     "/:vendorId/inventory",
+    requireAdmin,
     validate(setInventorySchema),
     async (req, res) => {
         const { vendorId } = req.params;

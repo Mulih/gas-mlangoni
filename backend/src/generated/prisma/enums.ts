@@ -28,6 +28,15 @@ export const RiderStatus = {
 export type RiderStatus = (typeof RiderStatus)[keyof typeof RiderStatus]
 
 
+export const RiderApproval = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  SUSPENDED: 'SUSPENDED'
+} as const
+
+export type RiderApproval = (typeof RiderApproval)[keyof typeof RiderApproval]
+
+
 export const OrderStatus = {
   PLACED: 'PLACED',
   ESCROW_HELD: 'ESCROW_HELD',
@@ -71,3 +80,19 @@ export const OrderType = {
 } as const
 
 export type OrderType = (typeof OrderType)[keyof typeof OrderType]
+
+
+export const OtpPurpose = {
+  SIGN_IN: 'SIGN_IN',
+  RIDER_PHONE: 'RIDER_PHONE'
+} as const
+
+export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose]
+
+
+export const UserType = {
+  CUSTOMER: 'CUSTOMER',
+  RIDER: 'RIDER'
+} as const
+
+export type UserType = (typeof UserType)[keyof typeof UserType]

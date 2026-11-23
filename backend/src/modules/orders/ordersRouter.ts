@@ -1,6 +1,7 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
+import { requireRole, requireAdmin } from "../../middleware/roleAuth";
 import { assertValidTransition, InvalidOrderTransitionError } from "./orderStateMachine";
 import { initiateStkPush } from "../payments/darajaClient";
 import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "./ordersSchemas";
@@ -10,14 +11,23 @@ import { dispatchOrder } from "./dispatch";
 
 export const ordersRouter = Router();
 
-// Nested under /customers':customerId, not standalone - an order always
-// belongs to the customer placing it, same reasoning as addresses being
-// nested under a customer rather than free-floating.
-ordersRouter.post<{ customerId: string }>(
-    "/customers/:customerId/orders",
+// Customer routes take the customer id from the checked token (req.auth.sub), never from the URL.
+const requireCustomer = requireRole("customer");
+
+// The "where" for one order of the signed-in customer. Filtering on customerId in the same
+// query means someone else's order looks exactly like a missing one (404), so order ids can't be probed.
+const ownOrder = (req: Request<{ orderId: string }>) => ({ id: req.params.orderId, customerId: req.auth!.sub });
+
+// The only rider fields a customer needs to see; the rest (email, Google id, approval status) stay private
+const riderSelect = { name: true, phone: true, photoUrl: true } as const;
+
+// POST /customers/me/orders - the signed-in customer places an order
+ordersRouter.post(
+    "/customers/me/orders",
+    requireCustomer,
     validate(createOrderSchema),
     async (req, res) => {
-        const { customerId } = req.params;
+        const customerId = req.auth!.sub;
         const { vendorId, addressId, brand, size, deliveryMode, orderType } = req.body;
 
         // The ownership check the schema itself can't enforce, flagged when
@@ -37,7 +47,7 @@ ordersRouter.post<{ customerId: string }>(
 
         // Pricing and stock, resolved entirely server-side
         let totalAmount;
-        try {           
+        try {
             const pricing = await resolveOrderPricing(vendorId, brand, size);
             totalAmount = Number(pricing.totalAmount) + DELIVERY_FEE + (orderType === "NEW_CYLINDER" ? NEW_CYLINDER_SURCHAGE : 0);
         } catch (err) {
@@ -63,7 +73,7 @@ ordersRouter.post<{ customerId: string }>(
                 // status isn't set here - @default(PLACED) is the only legal
                 // starting state, same reasoningas every other enum default
                 // in this schema.
-                
+
             },
 
         });
@@ -72,10 +82,12 @@ ordersRouter.post<{ customerId: string }>(
     },
 );
 
-// checks whether a transition is VALID per the state
-// machine, but not who is allowed to trigger it.
+// PATCH /orders/:orderId/status - admin only. Checks that a transition is VALID per the
+// state machine; because it can move an order to any legal state by hand (including
+// paid ones), it must never be reachable by a customer or rider.
 ordersRouter.patch<{ orderId: string }>(
     "/orders/:orderId/status",
+    requireAdmin,
     validate(updateOrderStatusSchema),
     async (req, res) => {
         const { orderId } = req.params;
@@ -83,7 +95,7 @@ ordersRouter.patch<{ orderId: string }>(
 
         const order = await prisma.order.findUnique({ where: { id: orderId } });
         if (!order) {
-            return res.status(400).json({ error: "order not found" });
+            return res.status(404).json({ error: "order not found" });
         }
 
         try {
@@ -107,20 +119,19 @@ ordersRouter.patch<{ orderId: string }>(
 
 ordersRouter.post<{ orderId: string}>(
     "/orders/:orderId/pay",
+    requireCustomer,
     validate(initiatePaymentSchema),
     async (req, res) => {
-        const { orderId } = req.params;
-
         // include: { customer: true } - we need the customer's phone number
         // to actually send the STK push to, which lives on a related table,
         // not on Order itself.
-        const order = await prisma.order.findUnique({
-            where: { id: orderId },
+        const order = await prisma.order.findFirst({
+            where: ownOrder(req),
             include: { customer: true },
         });
 
         if (!order) {
-            return res.status(400).json({ error: "order not found" });
+            return res.status(404).json({ error: "order not found" });
         }
 
         // An order can only be paid for once, from its correct starting
@@ -137,7 +148,7 @@ ordersRouter.post<{ orderId: string}>(
         // own Customer.phone is stored with one ("+254700000001"), per the
         // strips exactly the first character.
         const phoneForDaraja = order.customer.phone.slice(1);
-        
+
         const result = await initiateStkPush({
             phone: phoneForDaraja,
             amount: Number(order.totalAmount),
@@ -165,37 +176,36 @@ ordersRouter.post<{ orderId: string}>(
     },
 );
 
-// GET /customers/:customerId/orders - every order this customer has
+// GET /customers/me/orders - every order the signed-in customer has
 // placed, newest first. This is what the Orders tab and "My Orders"
 // actually list.
-ordersRouter.get<{ customerId: string }>("/customers/:customerId/orders", async (req, res) => {
-    const { customerId } = req.params;
-
+ordersRouter.get("/customers/me/orders", requireCustomer, async (req, res) => {
     const orders = await prisma.order.findMany({
-        where: { customerId },
+        where: { customerId: req.auth!.sub },
         orderBy: { createdAt: "desc" },
     });
 
     res.json(orders);
 });
 
-ordersRouter.get<{ orderId: string}>("/orders/:orderId", async (req, res) => {
-    const order = await prisma.order.findUnique({ 
-        where: { id: req.params.orderId},
-        include: { rider: true, address: true }, 
+ordersRouter.get<{ orderId: string}>("/orders/:orderId", requireCustomer, async (req, res) => {
+    const order = await prisma.order.findFirst({
+        where: ownOrder(req),
+        include: { rider: { select: riderSelect }, address: true },
     });
     if (!order) return res.status(404).json({ error: "order not found" });
     res.json(order);
 });
 
-ordersRouter.post<{ orderId: string }>("/orders/:orderId/debug-dispatch", async (req, res) => {
+// POST /orders/:orderId/debug-dispatch - admin only: re-runs dispatch by hand
+ordersRouter.post<{ orderId: string }>("/orders/:orderId/debug-dispatch", requireAdmin, async (req, res) => {
     await dispatchOrder(req.params.orderId);
     res.json({ ok: true });
 });
 
-ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", async (req, res) => {
-    const order = await prisma.order.findUnique({ where: { id: req.params.orderId } });
-    if (!order) return res.status(400).json({ error: "order not found" });
+ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", requireCustomer, async (req, res) => {
+    const order = await prisma.order.findFirst({ where: ownOrder(req) });
+    if (!order) return res.status(404).json({ error: "order not found" });
 
     try {
         assertValidTransition(order.status, "CANCELLED");
@@ -213,10 +223,11 @@ ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", async (req, r
 // dispute path yet every confirmation will go straight through.
 ordersRouter.patch<{ orderId: string }>(
     "/orders/:orderId/confirm-delivery",
+    requireCustomer,
     validate(confirmDeliverySchema),
     async (req, res) => {
         const { measuredWeight } = req.body;
-        const order = await prisma.order.findUnique({ where: { id: req.params.orderId } });
+        const order = await prisma.order.findFirst({ where: ownOrder(req) });
         if (!order) return res.status(404).json({ error: "order not found" });
 
         try {
@@ -229,19 +240,10 @@ ordersRouter.patch<{ orderId: string }>(
         await prisma.order.update({ where: { id: order.id }, data: { status: "AUDIT_IN_PROGRESS" } });
         assertValidTransition("AUDIT_IN_PROGRESS", "DELIVERED");
 
-        // include: rider 
-        const updated = await prisma.order.update({ where: { id: order.id }, data: { status: "DELIVERED" }, include: { rider: true } });
+        const updated = await prisma.order.update({ where: { id: order.id }, data: { status: "DELIVERED" }, include: { rider: { select: riderSelect } } });
 
         await prisma.weightAuditLog.create({ data: { orderId: order.id, measuredWeight, customerConfirmed: true } });
 
         res.json(updated);
     },
 );
-
-ordersRouter.get<{ riderId: string }>("/riders/:riderId/current-order", async (req, res) => {
-    const order = await prisma.order.findFirst({
-        where: { riderId: req.params.riderId, status: { in: ["EN_ROUTE", "ASSIGNED"] } },
-        include: { customer: true, address: true },
-    });
-    res.json(order);
-});

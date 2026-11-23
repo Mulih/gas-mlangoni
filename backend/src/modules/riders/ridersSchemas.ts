@@ -1,10 +1,16 @@
 import { z } from "zod";
 
-export const createRidersSchema = z.object({
-    name: z.string().min(1, "name is requied"),
-    // Same E.164-style Kenyan format we enforce for Customer.phone
-    // consistent validation rule whenever a phone number is collected.
-    phone: z.string().regex(/^\+254\d{9}$/, "phone must be the format +2547XXXXXXXX"),
+export const signUpRiderSchema = z.object({
+    name: z.string().trim().min(1, "name is required").max(60),
+    // Normalised in the route (like /auth/otp/request), so it answers with the stable invalid_phone code
+    phone: z.string(),
+    // The SMS code sent to that phone with purpose RIDER_PHONE
+    code: z.string().regex(/^\d{6}$/, "code must be 6 digits"),
 });
 
 export const RegisterPushTokenSchema = z.object({ pushToken: z.string().min(1) });
+
+// Body for PATCH /riders/:riderId/approval. PENDING isn't allowed: 
+export const approvalSchema = z.object({
+    status: z.enum(["APPROVED", "SUSPENDED"]),
+});

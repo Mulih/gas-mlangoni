@@ -18,6 +18,15 @@ model Customer {
   name      String?
   createdAt DateTime  @default(now()) @map("created_at")
 
+  // Google's permanent id; set when a customer uses "Continue with Google"
+  googleId  String? @unique @map("google_id")
+
+  // email from Google; optional because phone-only customers have none
+  email String? @unique
+
+  // set when the SMS code proves they own this number; null on old test
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
+
   addresses  Address[]
 
   orders Order[]
@@ -96,6 +105,10 @@ model Vendor {
   // gets set once a real permit has actually been reviewed.
   permitExpiry DateTime? @map("permit_expiry")
 
+  // Same sign-in fields as Rider, for the vendor app later
+  googleId String? @unique @map("google_id")
+  email  String? @unique
+
   createdAt DateTime @default(now()) @map("created_at")
 
   inventory InventoryStock[]
@@ -163,6 +176,22 @@ model Rider {
   status RiderStatus @default(OFFLINE)
 
   photoUrl String? @map("photo_url")
+
+  // Google's permanent id for this person (the token's "sub"); set at sign-up, never changes
+  googleId String? @unique @map("google_id")
+
+  // Email from Google; optional so existing riders without one still first
+  email String? @unique
+
+  // PENDING until the admin approves; only APPROVED riders get jobs
+  approvalStatus RiderApproval @default(PENDING) @map("approval_status")
+
+  // set when the SMS code at sign-up proves this is their M-Pesa number
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
+
+  // Expo push token so the backend can notify the rider
+  pushToken String? @map("push-token")
+
   orders Order[]
 
   @@map("riders")
@@ -172,6 +201,13 @@ enum RiderStatus {
   OFFLINE
   AVAILABLE
   ON_DELIVERY
+}
+
+// admin approval for rider. 
+enum RiderApproval {
+  PENDING
+  APPROVED
+  SUSPENDED
 }
 
 // The center of the whole system - everything else exists to support an
@@ -312,4 +348,79 @@ model WeightAuditLog {
 enum OrderType {
   REFILL
   NEW_CYLINDER
+}
+
+// What an SMS code is for. Keeping them apart means a sign-in code
+// can't be used to verify a rider's payout number, or the other way round.
+enum OtpPurpose {
+  SIGN_IN
+  RIDER_PHONE
+}
+
+// Which table a session's userId points to
+enum UserType {
+  CUSTOMER
+  RIDER 
+}
+
+// One SMS code we sent. We never store the code itself, only its hash,
+// so reading the database doesn't let anyone sign in
+model OtpChallenge {
+  id  String    @id @default(uuid())
+  phone String
+  purpose OtpPurpose
+  codeHash String  @map("code_hash")
+
+  // 5 minute after it was sent
+  expiresAt  DateTime @map("expires_at")
+
+  // wrong guesses so far; we stop at 5
+  attempts Int  @default(0)
+
+  // set when used, or when a newer code replaces it
+  consumedAt DateTime? @map("consumed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // "the latest codes for this phone": used for checking and rate limits
+  @@index([phone, createdAt])
+  @@map("otp_challenges")
+}
+
+// One signed-in device. The refresh token lives on the phone;
+// we keep only its hash, so a leaked database can't be used to sign in.
+model Session {
+  id  String @id @default(uuid())
+  userType UserType @map("user_type")
+
+  // a cutomer or rider id, depending on userType. No foreign key,
+  // because one key can't point at two tables.
+  userId String @map("user_id")
+
+  refreshTokenHash String @unique @map("refresh_token_hash")
+
+  // shared by every refresh of one sign-in; if an old token is reused,
+  // we revoke the whole family
+  familyId String @map("family_id")
+
+  // set when this token was swapped for a new one
+  replacedAt DateTime? @map("replaced_at")
+
+  // set on logout, or when theft is detected
+  revokedAt DateTime? @map("revoked_at")
+
+  // 60 days, extended each time the app refreshes 
+  expiresAt  DateTime @map("expires_at")
+
+  // this phone's Expo push token
+  pushToken String? @map("push_token")
+
+  lastUsedAt DateTime  @default(now()) @map("last_used_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  // "all sessions of this user" (logout everywhere, push to every phone)
+  @@index([userType, userId])
+  // "all sessions in this family" (theft response)
+  @@index([familyId])
+  @@map("sessions")
 }

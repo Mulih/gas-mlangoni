@@ -47,7 +47,10 @@ export function PaymentScreen({ route, navigation }: Props) {
             attempts++;
             try {
                 const order = await api.get<{ status: string }>(`/orders/${orderId}`);
-                if (order.status === "ESCROW_HELD") {
+                // The backend dispatches the moment payment lands, so the order is already
+                // past ESCROW_HELD by the time we poll. Anything after PLACED means paid.
+                const PAID = ["ESCROW_HELD", "DISPATCHING", "ASSIGNED", "EN_ROUTE", "DISPATCH_TIMEOUT"];
+                if (PAID.includes(order.status)) {
                     clearInterval(pollRef.current!);
                     setState("success");
                 } else if (order.status === "CANCELLED" || order.status === "REFUNDED") {

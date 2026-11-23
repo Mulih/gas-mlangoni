@@ -84,3 +84,13 @@ export type Payment = Prisma.PaymentModel
  * 
  */
 export type WeightAuditLog = Prisma.WeightAuditLogModel
+/**
+ * Model OtpChallenge
+ * 
+ */
+export type OtpChallenge = Prisma.OtpChallengeModel
+/**
+ * Model Session
+ * 
+ */
+export type Session = Prisma.SessionModel
