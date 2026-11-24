@@ -11,6 +11,11 @@ import { authRouter } from "./modules/auth/authRouter";  // Google sign-in
 // Exported so both index.ts (the real server) and tests can use the same app
 export const app = express();
 
+// How many proxies (ngrok, the host's load balancer) sit in front of us.
+// Express then reads the caller's real IP from X-Forwarded-For,
+// which the OTP rate limiter needs. 0 = none (local).
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 0));
+
 app.use(express.json());   // read JSON request bodies
 app.use(requestId);        // every route gets an id
 
