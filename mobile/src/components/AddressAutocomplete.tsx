@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { View, TextInput, FlatList, Pressable, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { View, TextInput, Pressable, Text, StyleSheet, ActivityIndicator } from "react-native";
 import uuid from "react-native-uuid";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
@@ -87,16 +87,17 @@ export function AddressAutocomplete({ onSelect }: { onSelect: (result: { estateN
             />
             {loading && <ActivityIndicator style={styles.loader} color={colors.primary} />}
             {predictions.length > 0 && (
-                <FlatList
-                   style={styles.list}
-                   data={predictions}
-                   keyExtractor={(item) => item.placeId}
-                   renderItem={({ item }) => (
-                     <Pressable style={styles.row} onPress={() => handleSelect(item)}>
-                        <Text style={styles.rowText}>{item.text}</Text>
-                     </Pressable>
-                   )}
-                />
+                <View style={styles.list}>
+                    {predictions.map((item) => (
+                        <Pressable
+                            key={item.placeId}
+                            style={styles.row}
+                            onPress={() => handleSelect(item)}
+                        >
+                            <Text style={styles.rowText}>{item.text}</Text>
+                        </Pressable>
+                    ))}
+                </View>
             )}
         </View>
     );
@@ -105,7 +106,7 @@ export function AddressAutocomplete({ onSelect }: { onSelect: (result: { estateN
 const styles = StyleSheet.create({
     input: { borderWidth: 1, borderColor: colors.borderLight, borderRadius: radius.md, padding: spacing[3], fontSize: 14, color: colors.textPrimary, backgroundColor: colors.white },
     loader: { marginTop: spacing[2] },
-    list: { maxHeight: 200, borderWidth: 1, borderColor: colors.borderLight, borderRadius: radius.md, marginTop: spacing[2], backgroundColor: colors.white },
+    list: { borderWidth: 1, borderColor: colors.borderLight, borderRadius: radius.md, marginTop: spacing[2], backgroundColor: colors.white },
     row: { padding: spacing[3], borderBottomWidth: 1, borderBottomColor: colors.borderLight },
     rowText: { fontSize: 14, color: colors.textPrimary },
 });
