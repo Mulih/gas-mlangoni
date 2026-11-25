@@ -1,4 +1,6 @@
 import express from "express";                                        // the web framework
+// Reports unexpected errors so production bugs aren't invisible
+import * as Sentry from "@sentry/node";
 import { requestId } from "./middleware/requestId";                   // gives every request an id for logs
 import { customersRouter } from "./modules/customers/customersRouter";
 import { vendorsRouter } from "./modules/vendors/vendorsRouter";
@@ -32,23 +34,40 @@ app.get("/health", (req, res) => {
     res.json({ status: "ok" });
 });
 
-// Error handler: Express calls this when a route throws. Unchanged from index.ts.
+// Prisma's database errors carry a string code like "P2002".
+// Returns it, or undefined for any other kind of error.
+function prismaErrorCode(err: unknown): string | undefined {
+    if (err && typeof err === "object" && "code" in err) {
+        const code = (err as { code: unknown }).code;
+        if (typeof code === "string" && code.startsWith("P")) return code;
+    }
+    return undefined;
+}
+
+// Error handler: Express calls this when a route throws.
+// The client gets a short code and the request id; the details
+// stay in the server log and Sentry, never in the response.
 app.use(
     (err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-        const rid = req.requestId;   // this request's id, so the log line can be matched to the response
-        // Prisma database errors carry a string "code" that starts with "P"
-        if (
-            err &&
-            typeof err === "object" &&
-            "code" in err &&
-            typeof (err as { code: unknown }).code === "string" &&
-            (err as { code: string }).code.startsWith("P")
-        ) {
-            const prismaErr = err as { code: string; meta?: unknown };
-            console.error(`[${rid}] Prisma error:`, prismaErr.code, prismaErr.meta);   // full detail in the server log
-            return res.status(400).json({ error: prismaErr.code, meta: prismaErr.meta });
+        // This request's id, so a log line can be matched to the response
+        const rid = req.requestId;
+        const code = prismaErrorCode(err);
+
+        // Unique constraint hit: the row already exists (e.g. a double tap)
+        if (code === "P2002") {
+            console.error(`[${rid}] Prisma P2002:`, err);
+            return res.status(409).json({ error: "conflict", requestId: rid });
         }
-        console.error(`[${rid}] Unexpected error:`, err);                              // anything else is a bug
+
+        // The row to update or delete no longer exists
+        if (code === "P2025") {
+            console.error(`[${rid}] Prisma P2025:`, err);
+            return res.status(404).json({ error: "not_found", requestId: rid });
+        }
+
+        // Anything else, other database errors included, is a bug
+        console.error(`[${rid}] Unexpected error:`, err);
+        Sentry.captureException(err);
         res.status(500).json({ error: "Internal server error", requestId: rid });
     },
 );

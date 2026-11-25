@@ -156,3 +156,22 @@ it("keeps debug-dispatch behind the admin key", async () => {
     expect((await request(app).post("/orders/o-1/debug-dispatch").set(adminKey)).status).toBe(200);
     expect(dispatch).toHaveBeenCalledWith("o-1");
 });
+
+// ---- Database errors: a short code for the client, details only in the log ----
+
+it.each([
+    ["P2002", 409, "conflict"],
+    ["P2025", 404, "not_found"],
+    ["P1001", 500, "Internal server error"],
+] as const)("answers Prisma %s with %i and no database details", async (code, status, error) => {
+    findAddress.mockResolvedValue({ id: ADDRESS, customerId: "c-1" } as never);
+    pricing.mockResolvedValue({ totalAmount: 1000 } as never);
+    // What Prisma throws, with the internals that must not leak
+    createOrder.mockRejectedValue({ code, meta: { target: ["orders_secret_column"] } });
+
+    const res = await request(app).post("/customers/me/orders").set(auth(customerToken)).send(orderBody);
+
+    expect(res.status).toBe(status);
+    // Exactly these two fields: no Prisma code, no meta
+    expect(res.body).toEqual({ error, requestId: expect.any(String) });
+});
