@@ -4,7 +4,8 @@ import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "./authSchemas";
 import { verifyGoogleIdToken, InvalidGoogleTokenError } from "./googleVerifier";
-import { signSignupToken } from "./tokens";
+import { signSignupToken, signAdminToken, ADMIN_TOKEN_SECONDS } from "./tokens";
+import { isAdminEmail } from "./adminEmails";
 import { riderProfileSelect } from "../riders/riderProfile";
 import { normalisePhone } from "./phone";
 import { requestOtp, verifyOtp, consumeOtp, OtpError } from "./otp";
@@ -38,7 +39,7 @@ const otpIpLimiter = rateLimit({
 const customerSelect = { id: true, phone: true, name: true, email: true } as const;
 
 authRouter.post("/google", validate(googleSignInSchema), async (req, res) => {
-    const { idToken } = req.body;  // checked by validate
+    const { idToken, role } = req.body;  // checked by validate
 
     let identity;
     try {
@@ -48,6 +49,20 @@ authRouter.post("/google", validate(googleSignInSchema), async (req, res) => {
             return res.status(401).json({ error: "Couldn't verify Google sign-in" });
         }
         throw err;  // anything else is a server error, not the user's fault
+    }
+
+    // The dashboard: nothing to look up, the account is either on the allow-list or it isn't.
+    // 403, not 401: Google confirmed who they are; they just aren't an admin
+    if (role === "admin") {
+        if (!isAdminEmail(identity.email)) {
+            return res.status(403).json({ error: "not_admin" });
+        }
+        return res.json({
+            accessToken: signAdminToken({ sub: identity.googleId, email: identity.email }),
+            // So the dashboard knows when to ask for a new sign-in
+            expiresInSec: ADMIN_TOKEN_SECONDS,
+            admin: { email: identity.email },
+        });
     }
 
     // Has this Google account already signed up as a rider?

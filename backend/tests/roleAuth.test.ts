@@ -10,7 +10,7 @@ vi.mock("../src/lib/prisma", () => ({
 }));
 
 import { prisma } from "../src/lib/prisma";                                   // the fake from vi.mock above
-import { signAccessToken, signSignupToken } from "../src/modules/auth/tokens";
+import { signAccessToken, signSignupToken, signAdminToken } from "../src/modules/auth/tokens";
 import { requireRole, requireApproved, requireAdmin } from "../src/middleware/roleAuth"; // not written yet
 
 const findRider = vi.mocked(prisma.rider.findUnique);   // typed handle on the fake, so we can say what it returns
@@ -25,7 +25,11 @@ const asRider = (path: string) =>
     request(t).get(path).set("Authorization", `Bearer ${signAccessToken({ sub: "r-1", role: "rider", sid: "s-9" })}`);
 
 beforeEach(() => findRider.mockReset());                                     // each test sets its own database answer
-afterEach(() => { process.env.ADMIN_API_KEY = "test-admin-key"; });          // undo any test that removed the key
+// Undo any test that removed the key or changed the allow-list
+afterEach(() => {
+    process.env.ADMIN_API_KEY = "test-admin-key";
+    process.env.ADMIN_EMAILS = "admin@gasmlangoni.co.ke";
+});
 
 describe("requireRole", () => {
     it("rejects a request with no token with 401", async () => {
@@ -82,5 +86,33 @@ describe("requireAdmin", () => {
 
     it("accepts the right admin key", async () => {
         expect((await request(t).get("/a").set("x-admin-key", "test-admin-key")).status).toBe(200);
+    });
+
+    // Sends GET /a with the given Bearer token
+    const withToken = (tok: string) => request(t).get("/a").set("Authorization", `Bearer ${tok}`);
+
+    it("accepts an admin token for an allow-listed email", async () => {
+        const tok = signAdminToken({ sub: "g-admin", email: "admin@gasmlangoni.co.ke" });
+        expect((await withToken(tok)).status).toBe(200);
+    });
+
+    it("locks out an admin as soon as their email leaves ADMIN_EMAILS", async () => {
+        const tok = signAdminToken({ sub: "g-admin", email: "admin@gasmlangoni.co.ke" });
+        process.env.ADMIN_EMAILS = "someone-else@gasmlangoni.co.ke";
+        expect((await withToken(tok)).status).toBe(401);
+    });
+
+    it("rejects an expired admin token with 401", async () => {
+        const expired = jwt.sign(
+            { sub: "g-admin", email: "admin@gasmlangoni.co.ke", role: "admin" },
+            "test-secret",
+            { expiresIn: -10 },
+        );
+        expect((await withToken(expired)).status).toBe(401);
+    });
+
+    it("rejects a rider token with 401", async () => {
+        const tok = signAccessToken({ sub: "r-1", role: "rider", sid: "s-9" });
+        expect((await withToken(tok)).status).toBe(401);
     });
 });

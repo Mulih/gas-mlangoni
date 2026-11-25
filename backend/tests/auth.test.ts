@@ -70,3 +70,25 @@ it("rejects role vendor with 400 until the vendor app exists", async () => {
 it("rejects a request with no idToken with 400", async () => {
     expect((await signIn({ role: "rider" })).status).toBe(400);
 });
+
+// ---- Admin sign-in (the dashboard) ----
+
+it("gives an allow-listed Google account a one-hour admin token", async () => {
+    // Mixed case on purpose: the allow-list must ignore case
+    verifyGoogle.mockResolvedValue({ googleId: "g-admin", email: "Admin@GasMlangoni.co.ke" });
+    const res = await signIn({ idToken: "tok", role: "admin" });
+    expect(res.status).toBe(200);
+    expect(res.body.expiresInSec).toBe(3600);
+    expect(res.body.admin).toEqual({ email: "Admin@GasMlangoni.co.ke" });
+    expect(verifyRoleToken(res.body.accessToken)).toMatchObject({ sub: "g-admin", role: "admin" });
+    // Admins have no rider row and no session
+    expect(findRider).not.toHaveBeenCalled();
+    expect(openSession).not.toHaveBeenCalled();
+});
+
+it("refuses a Google account that isn't on the allow-list with 403", async () => {
+    // The default Google answer is a@b.co, which is not an admin
+    const res = await signIn({ idToken: "tok", role: "admin" });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "not_admin" });
+});
