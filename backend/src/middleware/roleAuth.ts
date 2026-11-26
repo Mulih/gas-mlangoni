@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import * as Sentry from "@sentry/node";                                 // tags errors with the user id
 import { prisma } from "../lib/prisma";                                 // to look up the rider's approval status
 import { verifyRoleToken, type Role, type RoleTokenPayload } from "../modules/auth/tokens";  // checks the token and reads its payload
+import { isAdminEmail } from "../modules/auth/adminEmails"; // dashboard's allow list
 
 // Teach TypeScript that a request can carry the checked token
 declare global {
@@ -47,17 +48,35 @@ export async function requireApproved(req: Request, res: Response, next: NextFun
     next();
 }
 
-// Gate: only lets through requests that send the admin key in the x-admin-key header.
+// Gate: only lets through an admin. Two ways in:
+//      1. the dashboard: "Authorization: Bearer <admin token>" from POST /auth/google with role "admin"
+//      2. scripts and curl: the shared key in the x-admin-key header (to be removed once the dashboard covers everything)
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+    const header = req.headers.authorization;
+    if (header?.startsWith("Bearer ")) {
+        try {
+            const payload = verifyRoleToken(header.slice(7));
+            // the allow-list is checked again on every request, not just at sign in;
+            // taking an email off ADMIN_EMAILS locks that person out even if their token has time left.
+            if (payload.role === "admin" && payload.sub && isAdminEmail(payload.email)) {
+                req.auth = payload as RoleTokenPayload;
+                Sentry.setUser({ id: payload.sub });
+                return next();
+            }
+        } catch {
+            // forged or expired: fall through to the key check, which refuses
+        }
+    }
+
     const expected = process.env.ADMIN_API_KEY;               // read now, not at import, so tests can change it
     const given = req.header("x-admin-key");                  // what the caller sent
     if (!expected || !given) {
-        return res.status(401).json({ error: "Admin key required" });   // a missing .env key locks the route
+        return res.status(401).json({ error: "Admin sign-in required" });   // a missing .env key locks the route
     }
     const a = Buffer.from(given);                             // timingSafeEqual compares bytes
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) {    // same length and same bytes, compared in constant time
-        return res.status(401).json({ error: "Admin key required" });
+        return res.status(401).json({ error: "Admin sign-in required" });
     }
     next();
 }

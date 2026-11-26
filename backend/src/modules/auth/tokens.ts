@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";     // signs and checks our own tokens
 
 // the kinds of user a role token can desribe. "google" = signed in with Google but not signed up yet.
-export type Role = "google" | "rider" | "vendor" | "customer";
+export type Role = "google" | "rider" | "vendor" | "customer" | "admin";
 
 // what is put inside a role token
 export interface RoleTokenPayload {
@@ -28,6 +28,14 @@ function secret(): string {
 // It only opens the sign-up route, and lasts 15 minutes: long enough to fill in the form.
 export function signSignupToken(payload: { sub: string; email: string }): string {
     return jwt.sign({ ...payload, role: "google" }, secret(), { expiresIn: "15m" });
+}
+
+export const ADMIN_TOKEN_SECONDS = 60 * 60; // one hour
+
+// Token for the admin dashboard. No refresh token on purpose: nothing long-lived sits in the
+// browser, and when this runs out the admin signs in with Google again which is one click
+export function signAdminToken(payload: { sub: string; email: string }): string {
+    return jwt.sign({ ...payload, role: "admin" }, secret(), { expiresIn: ADMIN_TOKEN_SECONDS });
 }
 
 // Checks the signature and expiry, then returns what's inside.

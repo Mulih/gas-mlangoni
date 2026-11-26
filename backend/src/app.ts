@@ -9,6 +9,7 @@ import { ridersRouter } from "./modules/riders/ridersRouter";
 import { ordersRouter } from "./modules/orders/ordersRouter";
 import { paymentsRouter } from "./modules/payments/paymentsRouter";
 import { authRouter } from "./modules/auth/authRouter";  // Google sign-in
+import { adminCors } from "./middleware/cors";
 
 // Exported so both index.ts (the real server) and tests can use the same app
 export const app = express();
@@ -18,6 +19,8 @@ export const app = express();
 // which the OTP rate limiter needs. 0 = none (local).
 app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 0));
 
+// First, so even error answers carry the CORS headers the dashboard's browser needs
+app.use(adminCors);
 app.use(express.json());   // read JSON request bodies
 app.use(requestId);        // every route gets an id
 
