@@ -3,7 +3,8 @@ import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { requireRole, requireAdmin } from "../../middleware/roleAuth";
 import { assertValidTransition, InvalidOrderTransitionError } from "./orderStateMachine";
-import { initiateStkPush } from "../payments/darajaClient";
+// import { initiateStkPush } from "../payments/darajaClient";
+import { startStkPush } from "../payments/paymentProvider";
 import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "./ordersSchemas";
 import { resolveOrderPricing, OrderPricingError } from "./orderPricing";
 import { dispatchOrder } from "./dispatch";
@@ -149,7 +150,7 @@ ordersRouter.post<{ orderId: string}>(
         // strips exactly the first character.
         const phoneForDaraja = order.customer.phone.slice(1);
 
-        const result = await initiateStkPush({
+        const result = await startStkPush({
             phone: phoneForDaraja,
             amount: Number(order.totalAmount),
             orderId: order.id,
