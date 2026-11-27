@@ -14,3 +14,8 @@ export const RegisterPushTokenSchema = z.object({ pushToken: z.string().min(1) }
 export const approvalSchema = z.object({
     status: z.enum(["APPROVED", "SUSPENDED"]),
 });
+
+// /riders/me/availability
+export const availabilitySchema = z.object({
+    available: z.boolean(),
+});

@@ -245,6 +245,15 @@ ordersRouter.patch<{ orderId: string }>(
 
         await prisma.weightAuditLog.create({ data: { orderId: order.id, measuredWeight, customerConfirmed: true } });
 
+        // The rider is free for the next job. Only from ON_DELIVERY,
+        // so a status an admin changed in the meantime isn't overwritten.
+        if (order.riderId) {
+            await prisma.rider.updateMany({
+                where: { id: order.riderId, status: "ON_DELIVERY" },
+                data: { status: "AVAILABLE" },
+            });
+        }
+
         res.json(updated);
     },
 );

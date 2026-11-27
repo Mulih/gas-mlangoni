@@ -3,7 +3,7 @@ import request from "supertest";
 
 // Fake database: only the calls these routes make. Sign-up creates the rider inside a transaction.
 vi.mock("../src/lib/prisma", () => {
-    const rider = { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() };
+    const rider = { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() };
     return {
         prisma: { rider, order: { findFirst: vi.fn() }, $transaction: async (fn: any) => fn({ rider }) },
     };
@@ -29,6 +29,7 @@ import { createSession } from "../src/modules/auth/sessions";
 const findRider = vi.mocked(prisma.rider.findUnique);   // typed handles on the fakes
 const createRider = vi.mocked(prisma.rider.create);
 const updateRider = vi.mocked(prisma.rider.update);
+const setRiderStatus = vi.mocked(prisma.rider.updateMany);
 const findOrder = vi.mocked(prisma.order.findFirst);
 const checkCode = vi.mocked(verifyOtp);
 const useCode = vi.mocked(consumeOtp);
@@ -150,6 +151,53 @@ it("saves a push token for the signed-in rider", async () => {
     const res = await request(app).patch("/riders/me/push-token").set(auth(riderToken)).send({ pushToken: "ExponentPushToken[x]" });
     expect(res.status).toBe(204);
     expect(updateRider).toHaveBeenCalledWith({ where: { id: "r-1" }, data: { pushToken: "ExponentPushToken[x]" } });
+});
+
+// ---- Going online and offline ----
+
+const approvedRider = { id: "r-1", approvalStatus: "APPROVED", status: "OFFLINE" };
+
+it("puts an approved rider online", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    setRiderStatus.mockResolvedValue({ count: 1 });
+    const res = await request(app).patch("/riders/me/availability").set(auth(riderToken)).send({ available: true });
+    expect(res.status).toBe(200);
+    // Only this rider, and never while on a delivery
+    expect(setRiderStatus).toHaveBeenCalledWith({
+        where: { id: "r-1", status: { not: "ON_DELIVERY" } },
+        data: { status: "AVAILABLE" },
+    });
+});
+
+it("takes a rider offline", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    setRiderStatus.mockResolvedValue({ count: 1 });
+    const res = await request(app).patch("/riders/me/availability").set(auth(riderToken)).send({ available: false });
+    expect(res.status).toBe(200);
+    expect(setRiderStatus).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "OFFLINE" } }));
+});
+
+it("returns 409 on_delivery for a rider in the middle of a delivery", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    // The conditional update matched nothing: the rider is ON_DELIVERY
+    setRiderStatus.mockResolvedValue({ count: 0 });
+    const res = await request(app).patch("/riders/me/availability").set(auth(riderToken)).send({ available: false });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "on_delivery" });
+});
+
+it("refuses a PENDING rider with 403", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "PENDING" } as never);
+    const res = await request(app).patch("/riders/me/availability").set(auth(riderToken)).send({ available: true });
+    expect(res.status).toBe(403);
+    expect(setRiderStatus).not.toHaveBeenCalled();
+});
+
+it("returns 400 when available isn't true or false", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    const res = await request(app).patch("/riders/me/availability").set(auth(riderToken)).send({ available: "yes" });
+    expect(res.status).toBe(400);
+    expect(setRiderStatus).not.toHaveBeenCalled();
 });
 
 // ---- Admin approval ----
