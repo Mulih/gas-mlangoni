@@ -8,6 +8,7 @@ vi.mock("../src/lib/prisma", () => ({
         address: { findUnique: vi.fn() },
         payment: { upsert: vi.fn() },
         weightAuditLog: { create: vi.fn() },
+        rider: { updateMany: vi.fn() },
     },
 }));
 
@@ -36,6 +37,7 @@ const upsertPayment = vi.mocked(prisma.payment.upsert);
 const stkPush = vi.mocked(initiateStkPush);
 const dispatch = vi.mocked(dispatchOrder);
 const pricing = vi.mocked(resolveOrderPricing);
+const freeRider = vi.mocked(prisma.rider.updateMany);
 
 beforeEach(() => vi.resetAllMocks());   // every test starts with fakes that return nothing
 
@@ -174,4 +176,18 @@ it.each([
     expect(res.status).toBe(status);
     // Exactly these two fields: no Prisma code, no meta
     expect(res.body).toEqual({ error, requestId: expect.any(String) });
+});
+
+// ---- Delivery frees the rider ----
+
+it("confirms delivery and frees the rider for the next job", async () => {
+    findOrder.mockResolvedValue({ id: "o-1", status: "EN_ROUTE", riderId: "r-1" } as never);
+    updateOrder.mockResolvedValue({ id: "o-1", status: "DELIVERED" } as never);
+    const res = await request(app).patch("/orders/o-1/confirm-delivery").set(auth(customerToken)).send({ measuredWeight: 13.1 });
+    expect(res.status).toBe(200);
+    // Only from ON_DELIVERY, so a status an admin changed meanwhile isn't overwritten
+    expect(freeRider).toHaveBeenCalledWith({
+        where: { id: "r-1", status: "ON_DELIVERY" },
+        data: { status: "AVAILABLE" },
+    });
 });

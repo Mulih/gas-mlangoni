@@ -7,7 +7,7 @@ import { verifyOtp, consumeOtp, OtpError } from "../auth/otp";
 import { sendOtpError } from "../auth/otpResponse";
 import { createSession } from "../auth/sessions";
 import { riderProfileSelect } from "./riderProfile";
-import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema } from "./ridersSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema } from "./ridersSchemas";
 
 export const ridersRouter = Router();
 
@@ -91,6 +91,35 @@ ridersRouter.patch<{ riderId: string }>(
         const rider = await prisma.rider.update({
             where: { id: riderId },
             data: { approvalStatus: req.body.status },   // APPROVED or SUSPENDED
+            select: riderProfileSelect,
+        });
+        res.json(rider);
+    },
+);
+
+// PATCH /riders/me/availability: the rider goes online or offline.
+// Only switches between OFFLINE and AVAILABLE; ON_DELIVERY is set
+// by dispatch and cleared when the delivery is confirmed.
+ridersRouter.patch(
+    "/me/availability",
+    requireRole("rider"),
+    requireApproved,
+    validate(availabilitySchema),
+    async (req, res) => {
+        const status = req.body.available ? "AVAILABLE" : "OFFLINE";
+
+        // One conditional update instead of read-then-write, so dispatch
+        // can't assign this rider an order between our check and our change
+        const { count } = await prisma.rider.updateMany({
+            where: { id: req.auth!.sub, status: { not: "ON_DELIVERY" } },
+            data: { status },
+        });
+        if (count === 0) {
+            return res.status(409).json({ error: "on_delivery" });
+        }
+
+        const rider = await prisma.rider.findUnique({
+            where: { id: req.auth!.sub },
             select: riderProfileSelect,
         });
         res.json(rider);
