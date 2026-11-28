@@ -51,19 +51,19 @@ const post = (path: string, body: object) => request(app).post(path).send(body);
 // ---- POST /auth/otp/request ----
 
 it("normalises the phone and answers 202 with the resend delay", async () => {
-    const res = await post("/auth/otp/request", { phone: "0712 345 678" });
+    const res = await post("/api/v1/auth/otp/request", { phone: "0712 345 678" });
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ retryAfterSec: 60 });
     expect(mocks.requestOtp).toHaveBeenCalledWith("+254712345678", "SIGN_IN", expect.anything());
 });
 
 it("passes the rider purpose through", async () => {
-    await post("/auth/otp/request", { phone: "+254712345678", purpose: "RIDER_PHONE" });
+    await post("/api/v1/auth/otp/request", { phone: "+254712345678", purpose: "RIDER_PHONE" });
     expect(mocks.requestOtp).toHaveBeenCalledWith("+254712345678", "RIDER_PHONE", expect.anything());
 });
 
 it("rejects a non-Kenyan number with invalid_phone", async () => {
-    const res = await post("/auth/otp/request", { phone: "+255712345678" });
+    const res = await post("/api/v1/auth/otp/request", { phone: "+255712345678" });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "invalid_phone" });
     expect(mocks.requestOtp).not.toHaveBeenCalled();
@@ -71,21 +71,21 @@ it("rejects a non-Kenyan number with invalid_phone", async () => {
 
 it("maps rate limiting to 429 with retryAfterSec", async () => {
     mocks.requestOtp.mockRejectedValue(new OtpError("rate_limited", { retryAfterSec: 42 }));
-    const res = await post("/auth/otp/request", { phone: "0712345678" });
+    const res = await post("/api/v1/auth/otp/request", { phone: "0712345678" });
     expect(res.status).toBe(429);
     expect(res.body).toEqual({ error: "rate_limited", retryAfterSec: 42 });
 });
 
 it("maps an SMS failure to 502 sms_failed", async () => {
     mocks.requestOtp.mockRejectedValue(new OtpError("sms_failed"));
-    const res = await post("/auth/otp/request", { phone: "0712345678" });
+    const res = await post("/api/v1/auth/otp/request", { phone: "0712345678" });
     expect(res.status).toBe(502);
     expect(res.body).toEqual({ error: "sms_failed" });
 });
 
 // ---- POST /auth/otp/verify ----
 
-const verify = (code = "123456") => post("/auth/otp/verify", { phone: "0712345678", code });
+const verify = (code = "123456") => post("/api/v1/auth/otp/verify", { phone: "0712345678", code });
 
 it("signs in a new customer: creates them verified and returns tokens, name null", async () => {
     mocks.upsert.mockResolvedValue({
@@ -148,20 +148,20 @@ it("rejects a code that isn't 6 digits before checking anything", async () => {
 
 it("refresh returns the new pair", async () => {
     mocks.rotateSession.mockResolvedValue({ accessToken: "acc2", refreshToken: "ref2" });
-    const res = await post("/auth/refresh", { refreshToken: "ref" });
+    const res = await post("/api/v1/auth/refresh", { refreshToken: "ref" });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ accessToken: "acc2", refreshToken: "ref2" });
 });
 
 it("refresh with a reused token is 401 refresh_reused", async () => {
     mocks.rotateSession.mockRejectedValue(new SessionError("refresh_reused"));
-    const res = await post("/auth/refresh", { refreshToken: "old" });
+    const res = await post("/api/v1/auth/refresh", { refreshToken: "old" });
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: "refresh_reused" });
 });
 
 it("logout is 204 and revokes the session", async () => {
-    const res = await post("/auth/logout", { refreshToken: "ref" });
+    const res = await post("/api/v1/auth/logout", { refreshToken: "ref" });
     expect(res.status).toBe(204);
     expect(mocks.revokeSession).toHaveBeenCalledWith("ref");
 });

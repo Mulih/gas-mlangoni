@@ -24,13 +24,18 @@ app.use(adminCors);
 app.use(express.json());   // read JSON request bodies
 app.use(requestId);        // every route gets an id
 
-app.use("/customers", customersRouter);
-app.use("/vendors", vendorsRouter);
-app.use("/cylinder-prices", cylinderPricesRouter);
-app.use("/riders", ridersRouter);
-app.use(ordersRouter);
-app.use("/payments", paymentsRouter);
-app.use("/auth", authRouter);  // POST /auth/google
+// Every API route lives under /api/v1. A breaking change later goes
+// to /api/v2, so app builds already on phones keep working.
+// /health stays at the root for uptime checks.
+const v1 = express.Router();
+v1.use("/customers", customersRouter);
+v1.use("/vendors", vendorsRouter);
+v1.use("/cylinder-prices", cylinderPricesRouter);
+v1.use("/riders", ridersRouter);
+v1.use(ordersRouter);
+v1.use("/payments", paymentsRouter);
+v1.use("/auth", authRouter);  // POST /auth/google
+app.use("/api/v1", v1);
 
 // Simple liveness check; the test above calls this
 app.get("/health", (req, res) => {
