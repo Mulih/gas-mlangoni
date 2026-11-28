@@ -9,7 +9,7 @@ afterEach(() => { process.env.ADMIN_ORIGIN = DASHBOARD; });
 
 it("answers the dashboard's preflight with the headers a token request needs", async () => {
     const res = await request(app)
-        .options("/riders/r-1/approval")
+        .options("/api/v1/riders/r-1/approval")
         .set("Origin", DASHBOARD)
         .set("Access-Control-Request-Method", "PATCH")
         .set("Access-Control-Request-Headers", "authorization, content-type");

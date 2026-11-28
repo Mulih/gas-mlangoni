@@ -21,7 +21,7 @@ const updateOrder = vi.mocked(prisma.order.update);
 
 beforeEach(() => vi.resetAllMocks());   // every test starts with fakes that return nothing
 
-const GOOD_URL = "/payments/callback/test-callback-secret";   // the secret from tests/setup.ts
+const GOOD_URL = "/api/v1/payments/callback/test-callback-secret";   // the secret from tests/setup.ts
 
 // What Daraja posts when the customer has paid
 const paidCallback = {
@@ -42,14 +42,14 @@ const paidCallback = {
 };
 
 it("answers 404 and changes nothing when the secret is wrong", async () => {
-    const res = await request(app).post("/payments/callback/guess").send(paidCallback);
+    const res = await request(app).post("/api/v1/payments/callback/guess").send(paidCallback);
     expect(res.status).toBe(404);
     expect(findPayment).not.toHaveBeenCalled();
     expect(dispatchOrder).not.toHaveBeenCalled();
 });
 
 it("answers 404 for the old address with no secret", async () => {
-    const res = await request(app).post("/payments/callback").send(paidCallback);
+    const res = await request(app).post("/api/v1/payments/callback").send(paidCallback);
     expect(res.status).toBe(404);
     expect(findPayment).not.toHaveBeenCalled();
 });
@@ -58,7 +58,7 @@ it("refuses everyone when DARAJA_CALLBACK_SECRET is not set", async () => {
     const saved = process.env.DARAJA_CALLBACK_SECRET;
     delete process.env.DARAJA_CALLBACK_SECRET;                // simulate a forgotten .env line
     try {
-        const res = await request(app).post("/payments/callback/undefined").send(paidCallback);
+        const res = await request(app).post("/api/v1/payments/callback/undefined").send(paidCallback);
         expect(res.status).toBe(404);
     } finally {
         process.env.DARAJA_CALLBACK_SECRET = saved;           // put it back for the other tests

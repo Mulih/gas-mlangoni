@@ -26,9 +26,9 @@ const customerToken = signAccessToken({ sub: "c-1", role: "customer", sid: "s-1"
 // The three routes that change what customers see and pay. Bodies are deliberately empty:
 // a stranger must be turned away before the body is even looked at.
 const adminWrites = [
-    ["POST /vendors", "/vendors"],
-    ["POST /vendors/:vendorId/inventory", "/vendors/v-1/inventory"],
-    ["POST /cylinder-prices", "/cylinder-prices"],
+    ["POST /vendors", "/api/v1/vendors"],
+    ["POST /vendors/:vendorId/inventory", "/api/v1/vendors/v-1/inventory"],
+    ["POST /cylinder-prices", "/api/v1/cylinder-prices"],
 ] as const;
 
 describe.each(adminWrites)("%s", (_name, path) => {

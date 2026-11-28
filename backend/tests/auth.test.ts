@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 // Sends a sign-in request with the given body
-const signIn = (body: object) => request(app).post("/auth/google").send(body);
+const signIn = (body: object) => request(app).post("/api/v1/auth/google").send(body);
 
 it("returns 401 when Google rejects the token", async () => {
     verifyGoogle.mockRejectedValue(new InvalidGoogleTokenError("bad token"));

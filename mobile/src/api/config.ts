@@ -11,5 +11,7 @@ if (!url) {
     );
 }
 
-// Drop a trailing slash so `${API_BASE_URL}/orders` never becomes "//orders"
-export const API_BASE_URL = url.replace(/\/$/, "");
+// The env var is just the server's address; the API version lives
+// here, so moving to /api/v2 later is a code change, reviewed in a PR.
+// The trailing slash is dropped so it never becomes "//api/v1".
+export const API_BASE_URL = `${url.replace(/\/$/, "")}/api/v1`;
