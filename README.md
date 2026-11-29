@@ -1,142 +1,62 @@
-# Gas Mlangoni — Backend
+# Gas Mlangoni
 
-Lightweight backend service for Gas Mlangoni — an LPG (cylinder) ordering platform. Built with TypeScript, Express and Prisma (Postgres). This README focuses on the backend/service layer found in `backend/`.
+LPG cylinder delivery for Kenya. A customer orders a brand and size, pays with M-Pesa, and a rider delivers. The money is held until the cylinder is weighed in front of the customer.
 
-## Highlights
-- TypeScript + Express API
-Install dependencies
-bash
+| Folder | What it is |
+|---|---|
+| `backend/` | API: TypeScript, Express 5, Prisma 7, PostgreSQL, Zod, Vitest, Sentry |
+| `mobile/` | Customer app (Expo, React Native): phone-code sign-in, ordering, M-Pesa, tracking |
+| `rider/` | Rider app (Expo development build): Google sign-in, sign-up and approval, current job |
+
+Detailed docs (flows, configuration, known gaps) live in Confluence: *API Reference*, *Configuration & Operations*, *Payments: M-Pesa Daraja*, *Dispatch & Rider Tracking*.
+
+## Running the backend
+
+```sh
+cd backend
+docker compose up -d          # Postgres 16 on port 5432
 npm install
-# or
-pnpm install
-Create a .env file in backend/ with your database URL:
-env
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
-Generate Prisma client & run migrations (dev)
-bash
-npx prisma generate --schema=./prisma/schema.prisma
-npx prisma migrate dev --schema=./prisma/schema.prisma
-Start the dev server
-bash
-npm run dev
+npx prisma generate
+npx prisma migrate dev        # applies migrations
+npm run dev                   # http://localhost:3000, reloads on save
+```
 
-Database models (summary)
+Settings come from `backend/.env` (never committed). The minimum to start is `DATABASE_URL`, `JWT_SECRET` and `OTP_SECRET`; with `SMS_PROVIDER` unset, sign-in codes are printed in the terminal, and `PAYMENTS_PROVIDER=fake` completes payments without M-Pesa. Every variable is explained on the *Configuration & Operations* page.
 
-See prisma/schema.prisma. Key models:
+For phones and M-Pesa callbacks, expose the server with `ngrok http 3000` and set `TRUST_PROXY_HOPS=1`.
 
-Customer
-id (uuid), phone (unique), name?, createdAt
-relations: addresses[], orders[]
-Address
-id, customerId (FK), estateName, gpsLat, gpsLng
-index: customerId
-Vendor
-id, businessName, epraPermitNumber?, permitStatus (enum), permitExpiry?, createdAt
-relations: inventory[], orders[]
-CylinderPrice
-id, brand, size, price (Decimal)
-unique(brand, size)
-InventoryStock
-id, vendorId, brand, size, quantity
-Rider
-id, name, phone (unique), status (enum)
-Order
-id, customerId, vendorId, riderId?, status (enum), deliveryMode, totalAmount (Decimal), timestamps
-Enums: PermitStatus, RiderStatus, OrderStatus
+## The API
 
-Notes:
+- Every route is under **`/api/v1`**, e.g. `POST /api/v1/auth/otp/request`. `GET /health` is at the root.
+- **Swagger UI:** <http://localhost:3000/api/v1/docs> lists every route and lets you send requests. The raw document is at `/api/v1/openapi.json`. Both exist outside production only.
+- Request bodies in the document are generated from the same Zod schemas the routes validate with (`src/modules/*/…Schema(s).ts`). A new route must be added to `src/modules/docs/openapiDocument.ts`; a test fails until it is.
+- Sign-in: customers by SMS code, riders and admins with Google. Admin scripts may send `x-admin-key` instead.
 
-Many fields map to snake_case in the DB via @map() in the Prisma schema.
-Enums are persisted in DB; changing enum value names requires migrations and caution.
-Validation
+## Running the apps
 
-Validation middleware (src/middleware/validate.ts) uses Zod:
+Each app reads the server's address from its own `.env.local` (ignored by git), without `/api/v1`:
 
-Use validate(schema) as middleware in routes.
-On validation failure the middleware returns 400 with flattened error details.
-Schemas live alongside their modules, e.g. src/modules/cylinderPrices/cylinderPricesSchema.ts.
-Important routes (examples)
+```sh
+EXPO_PUBLIC_API_URL=https://<your ngrok address>
+```
 
-(Use the actual server host/port your app runs on, e.g. http://localhost:3000)
+```sh
+cd mobile && npx expo start -c        # customer app
+cd rider && npx expo run:android      # rider app (development build); or npx expo run:ios
+```
 
-Create customer
+Restart with `-c` after changing `.env.local`: Expo bakes the value in when it bundles.
 
-POST /customers
-Body:
-JSON
-{
-  "phone": "+254712345678",
-  "name": "Alice"
-}
-Success: 201, returns created customer object
-Get customer with addresses
+## Tests
 
-GET /customers/:customerId
-Example: GET /customers/11111111-2222-3333-4444-555555555555
-Success: 200, returns customer including addresses
-Add address for customer
+```sh
+cd backend
+npm test                      # Vitest; the database is mocked
+npx tsc --noEmit              # type check
+```
 
-POST /customers/:customerId/addresses
-Body:
-JSON
-{
-  "estateName": "Kentan Estates",
-  "gpsLat": -1.2921,
-  "gpsLng": 36.8219
-}
-Success: 201, returns created address
-Set platform cylinder price
+## Working on the code
 
-POST /cylinder-prices
-Body validated by Zod:
-JSON
-{
-  "brand": "BrandA",
-  "size": "6kg",
-  "price": 15.50
-}
-Success: 200/201 depending on implementation, sets or updates price record
-Curl examples:
-
-bash
-# create a customer
-curl -X POST http://localhost:3000/customers \
-  -H "Content-Type: application/json" \
-  -d '{"phone":"+254712345678","name":"Alice"}'
-
-# add an address
-curl -X POST http://localhost:3000/customers/<CUSTOMER_ID>/addresses \
-  -H "Content-Type: application/json" \
-  -d '{"estateName":"Kentan Estates","gpsLat":-1.2921,"gpsLng":36.8219}'
-
-# set cylinder price
-curl -X POST http://localhost:3000/cylinder-prices \
-  -H "Content-Type: application/json" \
-  -d '{"brand":"BrandA","size":"6kg","price":15.50}'
-Development notes & best practices
-
-Do not edit generated Prisma client files under src/generated/prisma.
-Keep Prisma schema changes in prisma/schema.prisma and run prisma migrate when changing schema.
-Use the Zod schemas in each module and validate() middleware for consistent validation and error responses.
-DB columns are often mapped to snake_case to produce predictable SQL column names; check the Prisma schema when writing raw queries or migrations.
-Be careful when changing enum values — these affect DB enum types.
-Testing
-
-Add tests (unit/integration) as needed. If you add test scripts, document them here.
-Consider using a test database or an in-memory DB during CI.
-Scripts
-
-Check package.json inside backend/ for scripts such as:
-
-dev — run the server in development (watch mode)
-build — compile TypeScript
-start — run compiled build
-prisma commands: npx prisma generate / npx prisma migrate
-Contributing
-
-Fork and create a branch
-Implement changes and add tests
-Run migrations (if any) and update Prisma schema
-Open a PR with a clear description
-License
-
+- One branch per change, off `main`, merged through a pull request.
+- Database changes go in `backend/prisma/schema.prisma` with a migration (`npx prisma migrate dev --name <change>`). Don't edit the generated client in `src/generated/prisma`.
+- Validate every request body with a Zod schema and `validate(schema)`.
