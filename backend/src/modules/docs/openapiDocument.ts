@@ -1,0 +1,211 @@
+import { z, type ZodType } from "zod";
+import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "../auth/authSchemas";
+import { updateCustomerSchema, createAddressSchema } from "../customers/customersSchema";
+import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema } from "../riders/ridersSchemas";
+import { createVendorSchema, setInventorySchema } from "../vendors/vendorsSchemas";
+import { setCylinderPriceSchema } from "../cylinderPrices/cylinderPricesSchema";
+import { darajaCallbackSchema } from "../payments/paymentsSchemas";
+
+// Who may call a route. Each one maps to a security scheme below.
+type Caller = "public" | "customer" | "rider" | "approvedRider" | "signup" | "admin" | "daraja";
+
+export interface Operation {
+    method: "get" | "post" | "patch";
+    // Express style and without /api/v1, exactly as the router declares it
+    path: string;
+    tag: string;
+    summary: string;
+    caller: Caller;
+    // The same Zod schema validate() uses, so the docs can't drift from it
+    body?: ZodType;
+    // Status code -> what it means. 400 (bad body) and 401/403 (auth)
+    // are added automatically, so only list route-specific answers here.
+    responses: Record<number, string>;
+}
+
+// Every route under /api/v1. tests/openapi.test.ts fails if a router
+// gains a route that isn't listed here, or one listed here disappears.
+export const operations: Operation[] = [
+    // ---- Sign-in and sessions ----
+    { method: "post", path: "/auth/otp/request", tag: "Auth", summary: "Text a 6-digit code", caller: "public", body: otpRequestSchema,
+        responses: { 202: "Code sent: { retryAfterSec }", 400: "invalid_phone", 429: "rate_limited, with retryAfterSec", 502: "sms_failed" } },
+    { method: "post", path: "/auth/otp/verify", tag: "Auth", summary: "Customer sign-in (creates the account on first sign-in)", caller: "public", body: otpVerifySchema,
+        responses: { 200: "{ accessToken, refreshToken, customer }", 400: "invalid_phone, invalid_code (with attemptsLeft) or code_expired", 429: "too_many_attempts" } },
+    { method: "post", path: "/auth/google", tag: "Auth", summary: "Rider sign-in or sign-up start; admin sign-in", caller: "public", body: googleSignInSchema,
+        responses: { 200: "Rider: { accessToken, refreshToken, rider } or { signupToken, rider: null }. Admin: { accessToken, expiresInSec, admin }", 401: "Google couldn't verify the token", 403: "not_admin" } },
+    { method: "post", path: "/auth/refresh", tag: "Auth", summary: "New access + refresh pair (each refresh token works once)", caller: "public", body: refreshSchema,
+        responses: { 200: "{ accessToken, refreshToken }", 401: "invalid_refresh or refresh_reused" } },
+    { method: "post", path: "/auth/logout", tag: "Auth", summary: "End this device's session", caller: "public", body: refreshSchema,
+        responses: { 204: "Always, even for an unknown token" } },
+
+    // ---- Customers ----
+    { method: "get", path: "/customers/me", tag: "Customers", summary: "Profile and saved addresses", caller: "customer",
+        responses: { 200: "{ id, phone, name, email, addresses }" } },
+    { method: "patch", path: "/customers/me", tag: "Customers", summary: "Set name", caller: "customer", body: updateCustomerSchema,
+        responses: { 200: "{ id, phone, name, email }" } },
+    { method: "post", path: "/customers/me/addresses", tag: "Customers", summary: "Save a delivery address", caller: "customer", body: createAddressSchema,
+        responses: { 201: "The address" } },
+
+    // ---- Orders ----
+    { method: "post", path: "/customers/me/orders", tag: "Orders", summary: "Place an order (the server sets the price)", caller: "customer", body: createOrderSchema,
+        responses: { 201: "The order, status PLACED", 400: "Not your address, no price set, or no stock" } },
+    { method: "get", path: "/customers/me/orders", tag: "Orders", summary: "List own orders, newest first", caller: "customer",
+        responses: { 200: "Array of orders" } },
+    { method: "get", path: "/orders/:orderId", tag: "Orders", summary: "One own order, with rider and address", caller: "customer",
+        responses: { 200: "The order", 404: "No such order, or not yours" } },
+    { method: "post", path: "/orders/:orderId/pay", tag: "Orders", summary: "Start the M-Pesa STK push", caller: "customer", body: initiatePaymentSchema,
+        responses: { 201: "The Payment row, status PENDING", 400: "Order isn't PLACED", 404: "No such order, or not yours" } },
+    { method: "patch", path: "/orders/:orderId/cancel", tag: "Orders", summary: "Cancel an unpaid order", caller: "customer",
+        responses: { 200: "The order, status CANCELLED", 400: "Order isn't PLACED", 404: "No such order, or not yours" } },
+    { method: "patch", path: "/orders/:orderId/confirm-delivery", tag: "Orders", summary: "Record the weight, mark delivered, free the rider", caller: "customer", body: confirmDeliverySchema,
+        responses: { 200: "The order, status DELIVERED, with rider", 400: "Order isn't EN_ROUTE", 404: "No such order, or not yours" } },
+
+    // ---- Riders ----
+    { method: "post", path: "/riders/me", tag: "Riders", summary: "Rider sign-up (phone code sent with purpose RIDER_PHONE)", caller: "signup", body: signUpRiderSchema,
+        responses: { 201: "{ accessToken, refreshToken, rider }, rider PENDING", 400: "invalid_phone or a code error", 409: "already_signed_up or phone_taken" } },
+    { method: "get", path: "/riders/me", tag: "Riders", summary: "Profile (any approval status)", caller: "rider",
+        responses: { 200: "{ id, name, phone, email, approvalStatus, status }" } },
+    { method: "get", path: "/riders/me/current-order", tag: "Riders", summary: "The job in progress", caller: "approvedRider",
+        responses: { 200: "The ASSIGNED or EN_ROUTE order with customer and address, or null" } },
+    { method: "patch", path: "/riders/me/push-token", tag: "Riders", summary: "Save the Expo push token", caller: "rider", body: RegisterPushTokenSchema,
+        responses: { 204: "Saved" } },
+    { method: "patch", path: "/riders/me/availability", tag: "Riders", summary: "Go online or offline", caller: "approvedRider", body: availabilitySchema,
+        responses: { 200: "The rider profile", 409: "on_delivery" } },
+    { method: "patch", path: "/riders/:riderId/approval", tag: "Admin", summary: "Approve or suspend a rider", caller: "admin", body: approvalSchema,
+        responses: { 200: "The rider profile", 404: "No such rider" } },
+
+    // ---- Vendors, stock and prices ----
+    { method: "post", path: "/vendors", tag: "Admin", summary: "Create a vendor (permit PENDING)", caller: "admin", body: createVendorSchema,
+        responses: { 201: "The vendor" } },
+    { method: "post", path: "/vendors/:vendorId/inventory", tag: "Admin", summary: "Set stock for a brand + size", caller: "admin", body: setInventorySchema,
+        responses: { 200: "The stock row" } },
+    { method: "get", path: "/vendors/:vendorId/inventory", tag: "Vendors", summary: "Orderable catalogue of one vendor", caller: "public",
+        responses: { 200: "[{ brand, size, quantity, price }], only in stock and priced" } },
+    { method: "post", path: "/cylinder-prices", tag: "Admin", summary: "Set the platform price for a brand + size", caller: "admin", body: setCylinderPriceSchema,
+        responses: { 200: "The price row" } },
+
+    // ---- Admin order tools ----
+    { method: "patch", path: "/orders/:orderId/status", tag: "Admin", summary: "Move an order to any state the state machine allows", caller: "admin", body: updateOrderStatusSchema,
+        responses: { 200: "The order", 400: "Move not allowed", 404: "No such order" } },
+    { method: "post", path: "/orders/:orderId/debug-dispatch", tag: "Admin", summary: "Run dispatch again by hand", caller: "admin",
+        responses: { 200: "{ ok: true }" } },
+
+    // ---- Payments ----
+    { method: "post", path: "/payments/callback/:secret", tag: "Payments", summary: "STK push result from Safaricom Daraja", caller: "daraja", body: darajaCallbackSchema,
+        responses: { 200: "Always { ResultCode: 0, ResultDesc: \"Accepted\" } with the right secret", 404: "Wrong secret" } },
+];
+
+// Which security schemes accept each caller. Several entries mean "any one of".
+const security: Record<Caller, Record<string, string[]>[]> = {
+    public: [],
+    customer: [{ accessToken: [] }],
+    rider: [{ accessToken: [] }],
+    approvedRider: [{ accessToken: [] }],
+    signup: [{ signupToken: [] }],
+    admin: [{ adminToken: [] }, { adminKey: [] }],
+    // The secret is in the URL, not a header
+    daraja: [],
+};
+
+const callerNote: Record<Caller, string> = {
+    public: "No sign-in.",
+    customer: "Customer access token.",
+    rider: "Rider access token, any approval status.",
+    approvedRider: "Rider access token; PENDING or SUSPENDED riders get 403.",
+    signup: "Sign-up token from POST /auth/google.",
+    admin: "Admin token from POST /auth/google, or the x-admin-key header.",
+    daraja: "Called by Safaricom; the secret at the end of the URL is the proof.",
+};
+
+// A Zod schema as JSON Schema for the *request*: "input" so a field
+// with a default (like otp purpose) shows as optional.
+function bodySchema(schema: ZodType) {
+    const { $schema, ...json } = z.toJSONSchema(schema, { io: "input" }) as Record<string, unknown>;
+    return json;
+}
+
+// "/orders/:orderId" -> "/orders/{orderId}", OpenAPI's path syntax
+export function toOpenApiPath(path: string) {
+    return path.replace(/:(\w+)/g, "{$1}");
+}
+
+// "patch" + "/riders/me/availability" -> "patchRidersMeAvailability".
+// Type generators name their functions after it.
+function operationId(method: string, path: string) {
+    const words = path.split(/[/:-]/).filter(Boolean);
+    return method + words.map((w) => w[0].toUpperCase() + w.slice(1)).join("");
+}
+
+// Every error answer has an "error" string; validation errors add details
+const errorResponse = (description: string) => ({
+    description,
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+});
+
+export function buildOpenApiDocument() {
+    const paths: Record<string, Record<string, unknown>> = {};
+
+    for (const op of operations) {
+        const responses: Record<string, unknown> = {};
+        for (const [status, description] of Object.entries(op.responses)) {
+            responses[status] = Number(status) >= 400 ? errorResponse(description) : { description };
+        }
+        // The same answers every route of this kind can give
+        if (op.body && !responses[400]) responses[400] = errorResponse("validation failed, with details");
+        if (op.caller !== "public" && op.caller !== "daraja") {
+            responses[401] ??= errorResponse("Not signed in, or the token is forged or expired");
+            if (op.caller !== "admin") responses[403] ??= errorResponse("Signed in, but this route isn't for you");
+        }
+
+        const params = [...op.path.matchAll(/:(\w+)/g)].map(([, name]) => ({
+            name, in: "path", required: true, schema: { type: "string" },
+        }));
+
+        const path = toOpenApiPath(op.path);
+        paths[path] ??= {};
+        paths[path][op.method] = {
+            operationId: operationId(op.method, op.path),
+            tags: [op.tag],
+            summary: op.summary,
+            description: callerNote[op.caller],
+            security: security[op.caller],
+            ...(params.length && { parameters: params }),
+            ...(op.body && {
+                requestBody: { required: true, content: { "application/json": { schema: bodySchema(op.body) } } },
+            }),
+            responses,
+        };
+    }
+
+    return {
+        openapi: "3.1.0",
+        info: {
+            title: "Gas Mlangoni API",
+            version: "1",
+            description: "Request bodies are generated from the Zod schemas the routes validate with. "
+                + "Response bodies are described in words for now. GET /health lives at the server root.",
+        },
+        servers: [{ url: "/api/v1" }],
+        paths,
+        components: {
+            securitySchemes: {
+                accessToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "15-minute customer or rider token" },
+                signupToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "15-minute rider sign-up token" },
+                adminToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "1-hour admin token" },
+                adminKey: { type: "apiKey", in: "header", name: "x-admin-key" },
+            },
+            schemas: {
+                Error: {
+                    type: "object",
+                    required: ["error"],
+                    properties: {
+                        error: { type: "string" },
+                        requestId: { type: "string" },
+                        details: { type: "object" },
+                    },
+                },
+            },
+        },
+    };
+}
