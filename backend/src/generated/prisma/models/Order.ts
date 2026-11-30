@@ -28,10 +28,12 @@ export type AggregateOrder = {
 
 export type OrderAvgAggregateOutputType = {
   totalAmount: runtime.Decimal | null
+  deliveryCodeAttempts: number | null
 }
 
 export type OrderSumAggregateOutputType = {
   totalAmount: runtime.Decimal | null
+  deliveryCodeAttempts: number | null
 }
 
 export type OrderMinAggregateOutputType = {
@@ -48,6 +50,8 @@ export type OrderMinAggregateOutputType = {
   updatedAt: Date | null
   addressId: string | null
   orderType: $Enums.OrderType | null
+  deliveryCode: string | null
+  deliveryCodeAttempts: number | null
 }
 
 export type OrderMaxAggregateOutputType = {
@@ -64,6 +68,8 @@ export type OrderMaxAggregateOutputType = {
   updatedAt: Date | null
   addressId: string | null
   orderType: $Enums.OrderType | null
+  deliveryCode: string | null
+  deliveryCodeAttempts: number | null
 }
 
 export type OrderCountAggregateOutputType = {
@@ -80,16 +86,20 @@ export type OrderCountAggregateOutputType = {
   updatedAt: number
   addressId: number
   orderType: number
+  deliveryCode: number
+  deliveryCodeAttempts: number
   _all: number
 }
 
 
 export type OrderAvgAggregateInputType = {
   totalAmount?: true
+  deliveryCodeAttempts?: true
 }
 
 export type OrderSumAggregateInputType = {
   totalAmount?: true
+  deliveryCodeAttempts?: true
 }
 
 export type OrderMinAggregateInputType = {
@@ -106,6 +116,8 @@ export type OrderMinAggregateInputType = {
   updatedAt?: true
   addressId?: true
   orderType?: true
+  deliveryCode?: true
+  deliveryCodeAttempts?: true
 }
 
 export type OrderMaxAggregateInputType = {
@@ -122,6 +134,8 @@ export type OrderMaxAggregateInputType = {
   updatedAt?: true
   addressId?: true
   orderType?: true
+  deliveryCode?: true
+  deliveryCodeAttempts?: true
 }
 
 export type OrderCountAggregateInputType = {
@@ -138,6 +152,8 @@ export type OrderCountAggregateInputType = {
   updatedAt?: true
   addressId?: true
   orderType?: true
+  deliveryCode?: true
+  deliveryCodeAttempts?: true
   _all?: true
 }
 
@@ -241,6 +257,8 @@ export type OrderGroupByOutputType = {
   updatedAt: Date
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode: string | null
+  deliveryCodeAttempts: number
   _count: OrderCountAggregateOutputType | null
   _avg: OrderAvgAggregateOutputType | null
   _sum: OrderSumAggregateOutputType | null
@@ -280,12 +298,15 @@ export type OrderWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
   addressId?: Prisma.StringFilter<"Order"> | string
   orderType?: Prisma.EnumOrderTypeFilter<"Order"> | $Enums.OrderType
+  deliveryCode?: Prisma.StringNullableFilter<"Order"> | string | null
+  deliveryCodeAttempts?: Prisma.IntFilter<"Order"> | number
   customer?: Prisma.XOR<Prisma.CustomerScalarRelationFilter, Prisma.CustomerWhereInput>
   vendor?: Prisma.XOR<Prisma.VendorScalarRelationFilter, Prisma.VendorWhereInput>
   rider?: Prisma.XOR<Prisma.RiderNullableScalarRelationFilter, Prisma.RiderWhereInput> | null
   address?: Prisma.XOR<Prisma.AddressScalarRelationFilter, Prisma.AddressWhereInput>
   payment?: Prisma.XOR<Prisma.PaymentNullableScalarRelationFilter, Prisma.PaymentWhereInput> | null
   weightAuditLog?: Prisma.XOR<Prisma.WeightAuditLogNullableScalarRelationFilter, Prisma.WeightAuditLogWhereInput> | null
+  payouts?: Prisma.PayoutListRelationFilter
 }
 
 export type OrderOrderByWithRelationInput = {
@@ -302,12 +323,15 @@ export type OrderOrderByWithRelationInput = {
   updatedAt?: Prisma.SortOrder
   addressId?: Prisma.SortOrder
   orderType?: Prisma.SortOrder
+  deliveryCode?: Prisma.SortOrderInput | Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
   customer?: Prisma.CustomerOrderByWithRelationInput
   vendor?: Prisma.VendorOrderByWithRelationInput
   rider?: Prisma.RiderOrderByWithRelationInput
   address?: Prisma.AddressOrderByWithRelationInput
   payment?: Prisma.PaymentOrderByWithRelationInput
   weightAuditLog?: Prisma.WeightAuditLogOrderByWithRelationInput
+  payouts?: Prisma.PayoutOrderByRelationAggregateInput
 }
 
 export type OrderWhereUniqueInput = Prisma.AtLeast<{
@@ -327,12 +351,15 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
   addressId?: Prisma.StringFilter<"Order"> | string
   orderType?: Prisma.EnumOrderTypeFilter<"Order"> | $Enums.OrderType
+  deliveryCode?: Prisma.StringNullableFilter<"Order"> | string | null
+  deliveryCodeAttempts?: Prisma.IntFilter<"Order"> | number
   customer?: Prisma.XOR<Prisma.CustomerScalarRelationFilter, Prisma.CustomerWhereInput>
   vendor?: Prisma.XOR<Prisma.VendorScalarRelationFilter, Prisma.VendorWhereInput>
   rider?: Prisma.XOR<Prisma.RiderNullableScalarRelationFilter, Prisma.RiderWhereInput> | null
   address?: Prisma.XOR<Prisma.AddressScalarRelationFilter, Prisma.AddressWhereInput>
   payment?: Prisma.XOR<Prisma.PaymentNullableScalarRelationFilter, Prisma.PaymentWhereInput> | null
   weightAuditLog?: Prisma.XOR<Prisma.WeightAuditLogNullableScalarRelationFilter, Prisma.WeightAuditLogWhereInput> | null
+  payouts?: Prisma.PayoutListRelationFilter
 }, "id">
 
 export type OrderOrderByWithAggregationInput = {
@@ -349,6 +376,8 @@ export type OrderOrderByWithAggregationInput = {
   updatedAt?: Prisma.SortOrder
   addressId?: Prisma.SortOrder
   orderType?: Prisma.SortOrder
+  deliveryCode?: Prisma.SortOrderInput | Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
   _count?: Prisma.OrderCountOrderByAggregateInput
   _avg?: Prisma.OrderAvgOrderByAggregateInput
   _max?: Prisma.OrderMaxOrderByAggregateInput
@@ -373,6 +402,8 @@ export type OrderScalarWhereWithAggregatesInput = {
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Order"> | Date | string
   addressId?: Prisma.StringWithAggregatesFilter<"Order"> | string
   orderType?: Prisma.EnumOrderTypeWithAggregatesFilter<"Order"> | $Enums.OrderType
+  deliveryCode?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
+  deliveryCodeAttempts?: Prisma.IntWithAggregatesFilter<"Order"> | number
 }
 
 export type OrderCreateInput = {
@@ -385,12 +416,15 @@ export type OrderCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
   vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
   rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
   address: Prisma.AddressCreateNestedOneWithoutOrdersInput
   payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateInput = {
@@ -407,8 +441,11 @@ export type OrderUncheckedCreateInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUpdateInput = {
@@ -421,12 +458,15 @@ export type OrderUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
   vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
   rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
   address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
   payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateInput = {
@@ -443,8 +483,11 @@ export type OrderUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderCreateManyInput = {
@@ -461,6 +504,8 @@ export type OrderCreateManyInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
 }
 
 export type OrderUpdateManyMutationInput = {
@@ -473,6 +518,8 @@ export type OrderUpdateManyMutationInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type OrderUncheckedUpdateManyInput = {
@@ -489,6 +536,8 @@ export type OrderUncheckedUpdateManyInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type OrderListRelationFilter = {
@@ -515,10 +564,13 @@ export type OrderCountOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
   addressId?: Prisma.SortOrder
   orderType?: Prisma.SortOrder
+  deliveryCode?: Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
 }
 
 export type OrderAvgOrderByAggregateInput = {
   totalAmount?: Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
 }
 
 export type OrderMaxOrderByAggregateInput = {
@@ -535,6 +587,8 @@ export type OrderMaxOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
   addressId?: Prisma.SortOrder
   orderType?: Prisma.SortOrder
+  deliveryCode?: Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
 }
 
 export type OrderMinOrderByAggregateInput = {
@@ -551,10 +605,13 @@ export type OrderMinOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
   addressId?: Prisma.SortOrder
   orderType?: Prisma.SortOrder
+  deliveryCode?: Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
 }
 
 export type OrderSumOrderByAggregateInput = {
   totalAmount?: Prisma.SortOrder
+  deliveryCodeAttempts?: Prisma.SortOrder
 }
 
 export type OrderScalarRelationFilter = {
@@ -770,6 +827,20 @@ export type OrderUpdateOneRequiredWithoutWeightAuditLogNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.OrderUpdateToOneWithWhereWithoutWeightAuditLogInput, Prisma.OrderUpdateWithoutWeightAuditLogInput>, Prisma.OrderUncheckedUpdateWithoutWeightAuditLogInput>
 }
 
+export type OrderCreateNestedOneWithoutPayoutsInput = {
+  create?: Prisma.XOR<Prisma.OrderCreateWithoutPayoutsInput, Prisma.OrderUncheckedCreateWithoutPayoutsInput>
+  connectOrCreate?: Prisma.OrderCreateOrConnectWithoutPayoutsInput
+  connect?: Prisma.OrderWhereUniqueInput
+}
+
+export type OrderUpdateOneRequiredWithoutPayoutsNestedInput = {
+  create?: Prisma.XOR<Prisma.OrderCreateWithoutPayoutsInput, Prisma.OrderUncheckedCreateWithoutPayoutsInput>
+  connectOrCreate?: Prisma.OrderCreateOrConnectWithoutPayoutsInput
+  upsert?: Prisma.OrderUpsertWithoutPayoutsInput
+  connect?: Prisma.OrderWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.OrderUpdateToOneWithWhereWithoutPayoutsInput, Prisma.OrderUpdateWithoutPayoutsInput>, Prisma.OrderUncheckedUpdateWithoutPayoutsInput>
+}
+
 export type OrderCreateWithoutCustomerInput = {
   id?: string
   brand: string
@@ -780,11 +851,14 @@ export type OrderCreateWithoutCustomerInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
   rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
   address: Prisma.AddressCreateNestedOneWithoutOrdersInput
   payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutCustomerInput = {
@@ -800,8 +874,11 @@ export type OrderUncheckedCreateWithoutCustomerInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutCustomerInput = {
@@ -847,6 +924,8 @@ export type OrderScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
   addressId?: Prisma.StringFilter<"Order"> | string
   orderType?: Prisma.EnumOrderTypeFilter<"Order"> | $Enums.OrderType
+  deliveryCode?: Prisma.StringNullableFilter<"Order"> | string | null
+  deliveryCodeAttempts?: Prisma.IntFilter<"Order"> | number
 }
 
 export type OrderCreateWithoutAddressInput = {
@@ -859,11 +938,14 @@ export type OrderCreateWithoutAddressInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
   vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
   rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
   payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutAddressInput = {
@@ -879,8 +961,11 @@ export type OrderUncheckedCreateWithoutAddressInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutAddressInput = {
@@ -919,11 +1004,14 @@ export type OrderCreateWithoutVendorInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
   rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
   address: Prisma.AddressCreateNestedOneWithoutOrdersInput
   payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutVendorInput = {
@@ -939,8 +1027,11 @@ export type OrderUncheckedCreateWithoutVendorInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutVendorInput = {
@@ -979,11 +1070,14 @@ export type OrderCreateWithoutRiderInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
   vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
   address: Prisma.AddressCreateNestedOneWithoutOrdersInput
   payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutRiderInput = {
@@ -999,8 +1093,11 @@ export type OrderUncheckedCreateWithoutRiderInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutRiderInput = {
@@ -1039,11 +1136,14 @@ export type OrderCreateWithoutPaymentInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
   vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
   rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
   address: Prisma.AddressCreateNestedOneWithoutOrdersInput
   weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutPaymentInput = {
@@ -1060,7 +1160,10 @@ export type OrderUncheckedCreateWithoutPaymentInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutPaymentInput = {
@@ -1089,11 +1192,14 @@ export type OrderUpdateWithoutPaymentInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
   vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
   rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
   address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutPaymentInput = {
@@ -1110,7 +1216,10 @@ export type OrderUncheckedUpdateWithoutPaymentInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderCreateWithoutWeightAuditLogInput = {
@@ -1123,11 +1232,14 @@ export type OrderCreateWithoutWeightAuditLogInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
   vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
   rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
   address: Prisma.AddressCreateNestedOneWithoutOrdersInput
   payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutWeightAuditLogInput = {
@@ -1144,7 +1256,10 @@ export type OrderUncheckedCreateWithoutWeightAuditLogInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
   payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
+  payouts?: Prisma.PayoutUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutWeightAuditLogInput = {
@@ -1173,11 +1288,14 @@ export type OrderUpdateWithoutWeightAuditLogInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
   vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
   rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
   address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
   payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutWeightAuditLogInput = {
@@ -1194,7 +1312,106 @@ export type OrderUncheckedUpdateWithoutWeightAuditLogInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
+}
+
+export type OrderCreateWithoutPayoutsInput = {
+  id?: string
+  brand: string
+  size: string
+  status?: $Enums.OrderStatus
+  deliveryMode: $Enums.DeliveryMode
+  totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
+  customer: Prisma.CustomerCreateNestedOneWithoutOrdersInput
+  vendor: Prisma.VendorCreateNestedOneWithoutOrdersInput
+  rider?: Prisma.RiderCreateNestedOneWithoutOrdersInput
+  address: Prisma.AddressCreateNestedOneWithoutOrdersInput
+  payment?: Prisma.PaymentCreateNestedOneWithoutOrderInput
+  weightAuditLog?: Prisma.WeightAuditLogCreateNestedOneWithoutOrderInput
+}
+
+export type OrderUncheckedCreateWithoutPayoutsInput = {
+  id?: string
+  customerId: string
+  vendorId: string
+  riderId?: string | null
+  brand: string
+  size: string
+  status?: $Enums.OrderStatus
+  deliveryMode: $Enums.DeliveryMode
+  totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  addressId: string
+  orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
+  payment?: Prisma.PaymentUncheckedCreateNestedOneWithoutOrderInput
+  weightAuditLog?: Prisma.WeightAuditLogUncheckedCreateNestedOneWithoutOrderInput
+}
+
+export type OrderCreateOrConnectWithoutPayoutsInput = {
+  where: Prisma.OrderWhereUniqueInput
+  create: Prisma.XOR<Prisma.OrderCreateWithoutPayoutsInput, Prisma.OrderUncheckedCreateWithoutPayoutsInput>
+}
+
+export type OrderUpsertWithoutPayoutsInput = {
+  update: Prisma.XOR<Prisma.OrderUpdateWithoutPayoutsInput, Prisma.OrderUncheckedUpdateWithoutPayoutsInput>
+  create: Prisma.XOR<Prisma.OrderCreateWithoutPayoutsInput, Prisma.OrderUncheckedCreateWithoutPayoutsInput>
+  where?: Prisma.OrderWhereInput
+}
+
+export type OrderUpdateToOneWithWhereWithoutPayoutsInput = {
+  where?: Prisma.OrderWhereInput
+  data: Prisma.XOR<Prisma.OrderUpdateWithoutPayoutsInput, Prisma.OrderUncheckedUpdateWithoutPayoutsInput>
+}
+
+export type OrderUpdateWithoutPayoutsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  brand?: Prisma.StringFieldUpdateOperationsInput | string
+  size?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+  deliveryMode?: Prisma.EnumDeliveryModeFieldUpdateOperationsInput | $Enums.DeliveryMode
+  totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
+  vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
+  rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
+  address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
+  payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
+  weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+}
+
+export type OrderUncheckedUpdateWithoutPayoutsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  customerId?: Prisma.StringFieldUpdateOperationsInput | string
+  vendorId?: Prisma.StringFieldUpdateOperationsInput | string
+  riderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  brand?: Prisma.StringFieldUpdateOperationsInput | string
+  size?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+  deliveryMode?: Prisma.EnumDeliveryModeFieldUpdateOperationsInput | $Enums.DeliveryMode
+  totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addressId?: Prisma.StringFieldUpdateOperationsInput | string
+  orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
+  weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
 }
 
 export type OrderCreateManyCustomerInput = {
@@ -1210,6 +1427,8 @@ export type OrderCreateManyCustomerInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
 }
 
 export type OrderUpdateWithoutCustomerInput = {
@@ -1222,11 +1441,14 @@ export type OrderUpdateWithoutCustomerInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
   rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
   address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
   payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutCustomerInput = {
@@ -1242,8 +1464,11 @@ export type OrderUncheckedUpdateWithoutCustomerInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateManyWithoutCustomerInput = {
@@ -1259,6 +1484,8 @@ export type OrderUncheckedUpdateManyWithoutCustomerInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type OrderCreateManyAddressInput = {
@@ -1274,6 +1501,8 @@ export type OrderCreateManyAddressInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
 }
 
 export type OrderUpdateWithoutAddressInput = {
@@ -1286,11 +1515,14 @@ export type OrderUpdateWithoutAddressInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
   vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
   rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
   payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutAddressInput = {
@@ -1306,8 +1538,11 @@ export type OrderUncheckedUpdateWithoutAddressInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateManyWithoutAddressInput = {
@@ -1323,6 +1558,8 @@ export type OrderUncheckedUpdateManyWithoutAddressInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type OrderCreateManyVendorInput = {
@@ -1338,6 +1575,8 @@ export type OrderCreateManyVendorInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
 }
 
 export type OrderUpdateWithoutVendorInput = {
@@ -1350,11 +1589,14 @@ export type OrderUpdateWithoutVendorInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
   rider?: Prisma.RiderUpdateOneWithoutOrdersNestedInput
   address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
   payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutVendorInput = {
@@ -1370,8 +1612,11 @@ export type OrderUncheckedUpdateWithoutVendorInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateManyWithoutVendorInput = {
@@ -1387,6 +1632,8 @@ export type OrderUncheckedUpdateManyWithoutVendorInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type OrderCreateManyRiderInput = {
@@ -1402,6 +1649,8 @@ export type OrderCreateManyRiderInput = {
   updatedAt?: Date | string
   addressId: string
   orderType: $Enums.OrderType
+  deliveryCode?: string | null
+  deliveryCodeAttempts?: number
 }
 
 export type OrderUpdateWithoutRiderInput = {
@@ -1414,11 +1663,14 @@ export type OrderUpdateWithoutRiderInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   customer?: Prisma.CustomerUpdateOneRequiredWithoutOrdersNestedInput
   vendor?: Prisma.VendorUpdateOneRequiredWithoutOrdersNestedInput
   address?: Prisma.AddressUpdateOneRequiredWithoutOrdersNestedInput
   payment?: Prisma.PaymentUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutRiderInput = {
@@ -1434,8 +1686,11 @@ export type OrderUncheckedUpdateWithoutRiderInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
   payment?: Prisma.PaymentUncheckedUpdateOneWithoutOrderNestedInput
   weightAuditLog?: Prisma.WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput
+  payouts?: Prisma.PayoutUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateManyWithoutRiderInput = {
@@ -1451,8 +1706,39 @@ export type OrderUncheckedUpdateManyWithoutRiderInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addressId?: Prisma.StringFieldUpdateOperationsInput | string
   orderType?: Prisma.EnumOrderTypeFieldUpdateOperationsInput | $Enums.OrderType
+  deliveryCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveryCodeAttempts?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
+
+/**
+ * Count Type OrderCountOutputType
+ */
+
+export type OrderCountOutputType = {
+  payouts: number
+}
+
+export type OrderCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  payouts?: boolean | OrderCountOutputTypeCountPayoutsArgs
+}
+
+/**
+ * OrderCountOutputType without action
+ */
+export type OrderCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the OrderCountOutputType
+   */
+  select?: Prisma.OrderCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * OrderCountOutputType without action
+ */
+export type OrderCountOutputTypeCountPayoutsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PayoutWhereInput
+}
 
 
 export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1469,12 +1755,16 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   updatedAt?: boolean
   addressId?: boolean
   orderType?: boolean
+  deliveryCode?: boolean
+  deliveryCodeAttempts?: boolean
   customer?: boolean | Prisma.CustomerDefaultArgs<ExtArgs>
   vendor?: boolean | Prisma.VendorDefaultArgs<ExtArgs>
   rider?: boolean | Prisma.Order$riderArgs<ExtArgs>
   address?: boolean | Prisma.AddressDefaultArgs<ExtArgs>
   payment?: boolean | Prisma.Order$paymentArgs<ExtArgs>
   weightAuditLog?: boolean | Prisma.Order$weightAuditLogArgs<ExtArgs>
+  payouts?: boolean | Prisma.Order$payoutsArgs<ExtArgs>
+  _count?: boolean | Prisma.OrderCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["order"]>
 
 export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1491,6 +1781,8 @@ export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   updatedAt?: boolean
   addressId?: boolean
   orderType?: boolean
+  deliveryCode?: boolean
+  deliveryCodeAttempts?: boolean
   customer?: boolean | Prisma.CustomerDefaultArgs<ExtArgs>
   vendor?: boolean | Prisma.VendorDefaultArgs<ExtArgs>
   rider?: boolean | Prisma.Order$riderArgs<ExtArgs>
@@ -1511,6 +1803,8 @@ export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   updatedAt?: boolean
   addressId?: boolean
   orderType?: boolean
+  deliveryCode?: boolean
+  deliveryCodeAttempts?: boolean
   customer?: boolean | Prisma.CustomerDefaultArgs<ExtArgs>
   vendor?: boolean | Prisma.VendorDefaultArgs<ExtArgs>
   rider?: boolean | Prisma.Order$riderArgs<ExtArgs>
@@ -1531,9 +1825,11 @@ export type OrderSelectScalar = {
   updatedAt?: boolean
   addressId?: boolean
   orderType?: boolean
+  deliveryCode?: boolean
+  deliveryCodeAttempts?: boolean
 }
 
-export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "customerId" | "vendorId" | "riderId" | "brand" | "size" | "status" | "deliveryMode" | "totalAmount" | "createdAt" | "updatedAt" | "addressId" | "orderType", ExtArgs["result"]["order"]>
+export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "customerId" | "vendorId" | "riderId" | "brand" | "size" | "status" | "deliveryMode" | "totalAmount" | "createdAt" | "updatedAt" | "addressId" | "orderType" | "deliveryCode" | "deliveryCodeAttempts", ExtArgs["result"]["order"]>
 export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   customer?: boolean | Prisma.CustomerDefaultArgs<ExtArgs>
   vendor?: boolean | Prisma.VendorDefaultArgs<ExtArgs>
@@ -1541,6 +1837,8 @@ export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   address?: boolean | Prisma.AddressDefaultArgs<ExtArgs>
   payment?: boolean | Prisma.Order$paymentArgs<ExtArgs>
   weightAuditLog?: boolean | Prisma.Order$weightAuditLogArgs<ExtArgs>
+  payouts?: boolean | Prisma.Order$payoutsArgs<ExtArgs>
+  _count?: boolean | Prisma.OrderCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type OrderIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   customer?: boolean | Prisma.CustomerDefaultArgs<ExtArgs>
@@ -1564,6 +1862,7 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     address: Prisma.$AddressPayload<ExtArgs>
     payment: Prisma.$PaymentPayload<ExtArgs> | null
     weightAuditLog: Prisma.$WeightAuditLogPayload<ExtArgs> | null
+    payouts: Prisma.$PayoutPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1579,6 +1878,8 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     updatedAt: Date
     addressId: string
     orderType: $Enums.OrderType
+    deliveryCode: string | null
+    deliveryCodeAttempts: number
   }, ExtArgs["result"]["order"]>
   composites: {}
 }
@@ -1979,6 +2280,7 @@ export interface Prisma__OrderClient<T, Null = never, ExtArgs extends runtime.Ty
   address<T extends Prisma.AddressDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AddressDefaultArgs<ExtArgs>>): Prisma.Prisma__AddressClient<runtime.Types.Result.GetResult<Prisma.$AddressPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   payment<T extends Prisma.Order$paymentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$paymentArgs<ExtArgs>>): Prisma.Prisma__PaymentClient<runtime.Types.Result.GetResult<Prisma.$PaymentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   weightAuditLog<T extends Prisma.Order$weightAuditLogArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$weightAuditLogArgs<ExtArgs>>): Prisma.Prisma__WeightAuditLogClient<runtime.Types.Result.GetResult<Prisma.$WeightAuditLogPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  payouts<T extends Prisma.Order$payoutsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$payoutsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PayoutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2021,6 +2323,8 @@ export interface OrderFieldRefs {
   readonly updatedAt: Prisma.FieldRef<"Order", 'DateTime'>
   readonly addressId: Prisma.FieldRef<"Order", 'String'>
   readonly orderType: Prisma.FieldRef<"Order", 'OrderType'>
+  readonly deliveryCode: Prisma.FieldRef<"Order", 'String'>
+  readonly deliveryCodeAttempts: Prisma.FieldRef<"Order", 'Int'>
 }
     
 
@@ -2476,6 +2780,30 @@ export type Order$weightAuditLogArgs<ExtArgs extends runtime.Types.Extensions.In
    */
   include?: Prisma.WeightAuditLogInclude<ExtArgs> | null
   where?: Prisma.WeightAuditLogWhereInput
+}
+
+/**
+ * Order.payouts
+ */
+export type Order$payoutsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Payout
+   */
+  select?: Prisma.PayoutSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Payout
+   */
+  omit?: Prisma.PayoutOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PayoutInclude<ExtArgs> | null
+  where?: Prisma.PayoutWhereInput
+  orderBy?: Prisma.PayoutOrderByWithRelationInput | Prisma.PayoutOrderByWithRelationInput[]
+  cursor?: Prisma.PayoutWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PayoutScalarFieldEnum | Prisma.PayoutScalarFieldEnum[]
 }
 
 /**

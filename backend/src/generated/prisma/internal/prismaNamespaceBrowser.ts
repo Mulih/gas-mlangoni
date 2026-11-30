@@ -61,7 +61,8 @@ export const ModelName = {
   Payment: 'Payment',
   WeightAuditLog: 'WeightAuditLog',
   OtpChallenge: 'OtpChallenge',
-  Session: 'Session'
+  Session: 'Session',
+  Payout: 'Payout'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -112,6 +113,7 @@ export const VendorScalarFieldEnum = {
   permitExpiry: 'permitExpiry',
   googleId: 'googleId',
   email: 'email',
+  payoutPhone: 'payoutPhone',
   createdAt: 'createdAt'
 } as const
 
@@ -168,7 +170,9 @@ export const OrderScalarFieldEnum = {
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   addressId: 'addressId',
-  orderType: 'orderType'
+  orderType: 'orderType',
+  deliveryCode: 'deliveryCode',
+  deliveryCodeAttempts: 'deliveryCodeAttempts'
 } as const
 
 export type OrderScalarFieldEnum = (typeof OrderScalarFieldEnum)[keyof typeof OrderScalarFieldEnum]
@@ -229,6 +233,23 @@ export const SessionScalarFieldEnum = {
 } as const
 
 export type SessionScalarFieldEnum = (typeof SessionScalarFieldEnum)[keyof typeof SessionScalarFieldEnum]
+
+
+export const PayoutScalarFieldEnum = {
+  id: 'id',
+  orderId: 'orderId',
+  recipient: 'recipient',
+  recipientId: 'recipientId',
+  phone: 'phone',
+  amount: 'amount',
+  status: 'status',
+  mpesaReceipt: 'mpesaReceipt',
+  paidAt: 'paidAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PayoutScalarFieldEnum = (typeof PayoutScalarFieldEnum)[keyof typeof PayoutScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -2,10 +2,11 @@ import { z, type ZodType } from "zod";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "../auth/authSchemas";
 import { updateCustomerSchema, createAddressSchema } from "../customers/customersSchema";
 import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
-import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema } from "../riders/ridersSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema } from "../riders/ridersSchemas";
 import { createVendorSchema, setInventorySchema } from "../vendors/vendorsSchemas";
 import { setCylinderPriceSchema } from "../cylinderPrices/cylinderPricesSchema";
 import { darajaCallbackSchema } from "../payments/paymentsSchemas";
+import { updatePayoutSchema } from "../payouts/payoutsSchemas";
 
 // Who may call a route. Each one maps to a security scheme below.
 type Caller = "public" | "customer" | "rider" | "approvedRider" | "signup" | "admin" | "daraja";
@@ -58,8 +59,8 @@ export const operations: Operation[] = [
         responses: { 201: "The Payment row, status PENDING", 400: "Order isn't PLACED", 404: "No such order, or not yours" } },
     { method: "patch", path: "/orders/:orderId/cancel", tag: "Orders", summary: "Cancel an unpaid order", caller: "customer",
         responses: { 200: "The order, status CANCELLED", 400: "Order isn't PLACED", 404: "No such order, or not yours" } },
-    { method: "patch", path: "/orders/:orderId/confirm-delivery", tag: "Orders", summary: "Record the weight, mark delivered, free the rider", caller: "customer", body: confirmDeliverySchema,
-        responses: { 200: "The order, status DELIVERED, with rider", 400: "Order isn't EN_ROUTE", 404: "No such order, or not yours" } },
+    { method: "patch", path: "/orders/:orderId/confirm-delivery", tag: "Orders", summary: "Confirm the weight; get the code for the rider (again: a new code)", caller: "customer", body: confirmDeliverySchema,
+        responses: { 200: "The order, status AUDIT_IN_PROGRESS, with deliveryCode and rider", 400: "Order isn't EN_ROUTE or AUDIT_IN_PROGRESS", 404: "No such order, or not yours", 409: "order_changed: the rider completed it meanwhile" } },
 
     // ---- Riders ----
     { method: "post", path: "/riders/me", tag: "Riders", summary: "Rider sign-up (phone code sent with purpose RIDER_PHONE)", caller: "signup", body: signUpRiderSchema,
@@ -67,7 +68,9 @@ export const operations: Operation[] = [
     { method: "get", path: "/riders/me", tag: "Riders", summary: "Profile (any approval status)", caller: "rider",
         responses: { 200: "{ id, name, phone, email, approvalStatus, status }" } },
     { method: "get", path: "/riders/me/current-order", tag: "Riders", summary: "The job in progress", caller: "approvedRider",
-        responses: { 200: "The ASSIGNED or EN_ROUTE order with customer and address, or null" } },
+        responses: { 200: "The ASSIGNED, EN_ROUTE or AUDIT_IN_PROGRESS order with customer and address (never the code), or null" } },
+    { method: "post", path: "/riders/me/current-order/complete", tag: "Riders", summary: "Type the customer's code: delivered, payouts recorded", caller: "approvedRider", body: completeDeliverySchema,
+        responses: { 200: "{ orderId, status: DELIVERED, earnings }", 400: "invalid_code, with attemptsLeft", 409: "no_code_yet: the customer hasn't confirmed the weight", 429: "code_locked: the customer must confirm again for a new code" } },
     { method: "patch", path: "/riders/me/push-token", tag: "Riders", summary: "Save the Expo push token", caller: "rider", body: RegisterPushTokenSchema,
         responses: { 204: "Saved" } },
     { method: "patch", path: "/riders/me/availability", tag: "Riders", summary: "Go online or offline", caller: "approvedRider", body: availabilitySchema,
@@ -77,7 +80,7 @@ export const operations: Operation[] = [
 
     // ---- Vendors, stock and prices ----
     { method: "post", path: "/vendors", tag: "Admin", summary: "Create a vendor (permit PENDING)", caller: "admin", body: createVendorSchema,
-        responses: { 201: "The vendor" } },
+        responses: { 201: "The vendor", 400: "invalid_phone (payoutPhone)" } },
     { method: "post", path: "/vendors/:vendorId/inventory", tag: "Admin", summary: "Set stock for a brand + size", caller: "admin", body: setInventorySchema,
         responses: { 200: "The stock row" } },
     { method: "get", path: "/vendors/:vendorId/inventory", tag: "Vendors", summary: "Orderable catalogue of one vendor", caller: "public",
@@ -90,6 +93,12 @@ export const operations: Operation[] = [
         responses: { 200: "The order", 400: "Move not allowed", 404: "No such order" } },
     { method: "post", path: "/orders/:orderId/debug-dispatch", tag: "Admin", summary: "Run dispatch again by hand", caller: "admin",
         responses: { 200: "{ ok: true }" } },
+
+    // ---- Payouts ----
+    { method: "get", path: "/payouts", tag: "Admin", summary: "Payouts, oldest first (?status=PENDING|PAID|FAILED)", caller: "admin",
+        responses: { 200: "Array of payouts with their order", 400: "Unknown status" } },
+    { method: "patch", path: "/payouts/:payoutId", tag: "Admin", summary: "Record a payout made by hand: PAID with receipt, or FAILED", caller: "admin", body: updatePayoutSchema,
+        responses: { 200: "The payout. When all of an order's payouts are PAID, the order becomes COMPLETED", 404: "No such payout", 409: "already_paid, or that receipt is already recorded" } },
 
     // ---- Payments ----
     { method: "post", path: "/payments/callback/:secret", tag: "Payments", summary: "STK push result from Safaricom Daraja", caller: "daraja", body: darajaCallbackSchema,

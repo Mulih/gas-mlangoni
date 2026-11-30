@@ -1,16 +1,19 @@
 import { it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 
-// Fake database: only the calls the order routes make
-vi.mock("../src/lib/prisma", () => ({
-    prisma: {
-        order: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+// Fake database: only the calls the order routes make.
+// $transaction runs the callback with the same fakes, as if they were the transaction.
+vi.mock("../src/lib/prisma", () => {
+    const prisma = {
+        order: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
         address: { findUnique: vi.fn() },
         payment: { upsert: vi.fn() },
-        weightAuditLog: { create: vi.fn() },
+        weightAuditLog: { upsert: vi.fn() },
         rider: { updateMany: vi.fn() },
-    },
-}));
+        $transaction: async (fn: (tx: unknown) => unknown) => fn(prisma),
+    };
+    return { prisma };
+});
 
 // No real M-Pesa, pricing lookups or dispatch in these tests
 vi.mock("../src/modules/payments/darajaClient", () => ({ initiateStkPush: vi.fn() }));
@@ -38,6 +41,8 @@ const stkPush = vi.mocked(initiateStkPush);
 const dispatch = vi.mocked(dispatchOrder);
 const pricing = vi.mocked(resolveOrderPricing);
 const freeRider = vi.mocked(prisma.rider.updateMany);
+const updateOrders = vi.mocked(prisma.order.updateMany);
+const saveWeight = vi.mocked(prisma.weightAuditLog.upsert);
 
 beforeEach(() => vi.resetAllMocks());   // every test starts with fakes that return nothing
 
@@ -178,16 +183,53 @@ it.each([
     expect(res.body).toEqual({ error, requestId: expect.any(String) });
 });
 
-// ---- Delivery frees the rider ----
+// ---- Confirming the weight gives the customer the code for the rider ----
 
-it("confirms delivery and frees the rider for the next job", async () => {
+it("confirms the weight and gives the customer a 4-digit code, without completing the delivery", async () => {
     findOrder.mockResolvedValue({ id: "o-1", status: "EN_ROUTE", riderId: "r-1" } as never);
-    updateOrder.mockResolvedValue({ id: "o-1", status: "DELIVERED" } as never);
+    updateOrders.mockResolvedValue({ count: 1 });
+    findOrderById.mockResolvedValue({ id: "o-1", status: "AUDIT_IN_PROGRESS", deliveryCode: "4821" } as never);
+
     const res = await request(app).patch("/api/v1/orders/o-1/confirm-delivery").set(auth(customerToken)).send({ measuredWeight: 13.1 });
+
     expect(res.status).toBe(200);
-    // Only from ON_DELIVERY, so a status an admin changed meanwhile isn't overwritten
-    expect(freeRider).toHaveBeenCalledWith({
-        where: { id: "r-1", status: "ON_DELIVERY" },
-        data: { status: "AVAILABLE" },
+    expect(res.body.deliveryCode).toBe("4821");
+    // Only if still EN_ROUTE; a fresh random code with the tries reset
+    expect(updateOrders).toHaveBeenCalledWith({
+        where: { id: "o-1", status: "EN_ROUTE" },
+        data: { status: "AUDIT_IN_PROGRESS", deliveryCode: expect.stringMatching(/^\d{4}$/), deliveryCodeAttempts: 0 },
     });
+    expect(saveWeight).toHaveBeenCalledWith(expect.objectContaining({
+        where: { orderId: "o-1" },
+        create: { orderId: "o-1", measuredWeight: 13.1, customerConfirmed: true },
+    }));
+    // The rider is freed only when they type the code
+    expect(freeRider).not.toHaveBeenCalled();
+});
+
+it("gives a new code when the customer confirms again while waiting for the rider", async () => {
+    findOrder.mockResolvedValue({ id: "o-1", status: "AUDIT_IN_PROGRESS" } as never);
+    updateOrders.mockResolvedValue({ count: 1 });
+    findOrderById.mockResolvedValue({ id: "o-1", status: "AUDIT_IN_PROGRESS" } as never);
+
+    const res = await request(app).patch("/api/v1/orders/o-1/confirm-delivery").set(auth(customerToken)).send({ measuredWeight: 13 });
+
+    expect(res.status).toBe(200);
+    expect(updateOrders).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "o-1", status: "AUDIT_IN_PROGRESS" } }));
+});
+
+it("refuses to confirm an order that isn't on its way", async () => {
+    findOrder.mockResolvedValue({ id: "o-1", status: "PLACED" } as never);
+    const res = await request(app).patch("/api/v1/orders/o-1/confirm-delivery").set(auth(customerToken)).send({ measuredWeight: 13 });
+    expect(res.status).toBe(400);
+    expect(updateOrders).not.toHaveBeenCalled();
+});
+
+it("returns 409 order_changed when the rider completed the delivery a moment ago", async () => {
+    findOrder.mockResolvedValue({ id: "o-1", status: "AUDIT_IN_PROGRESS" } as never);
+    updateOrders.mockResolvedValue({ count: 0 });   // the status was no longer AUDIT_IN_PROGRESS
+    const res = await request(app).patch("/api/v1/orders/o-1/confirm-delivery").set(auth(customerToken)).send({ measuredWeight: 13 });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "order_changed" });
+    expect(saveWeight).not.toHaveBeenCalled();
 });

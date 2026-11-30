@@ -96,3 +96,20 @@ export const UserType = {
 } as const
 
 export type UserType = (typeof UserType)[keyof typeof UserType]
+
+
+export const PayoutRecipient = {
+  VENDOR: 'VENDOR',
+  RIDER: 'RIDER'
+} as const
+
+export type PayoutRecipient = (typeof PayoutRecipient)[keyof typeof PayoutRecipient]
+
+
+export const PayoutStatus = {
+  PENDING: 'PENDING',
+  PAID: 'PAID',
+  FAILED: 'FAILED'
+} as const
+
+export type PayoutStatus = (typeof PayoutStatus)[keyof typeof PayoutStatus]

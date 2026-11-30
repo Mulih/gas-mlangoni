@@ -54,3 +54,19 @@ it("never touches the database for a caller without the admin key", async () => 
     expect(upsertStock).not.toHaveBeenCalled();
     expect(upsertPrice).not.toHaveBeenCalled();
 });
+
+// ---- A vendor's payout number ----
+
+it("stores a vendor's payout number in the +254 format", async () => {
+    createVendor.mockResolvedValue({ id: "v-1" } as never);
+    const res = await request(app).post("/api/v1/vendors").set(adminKey).send({ businessName: "Mama Njeri Gas", payoutPhone: "0700 000 001" });
+    expect(res.status).toBe(201);
+    expect(createVendor).toHaveBeenCalledWith({ data: { businessName: "Mama Njeri Gas", epraPermitNumber: undefined, payoutPhone: "+254700000001" } });
+});
+
+it("refuses a payout number that isn't a Kenyan mobile number", async () => {
+    const res = await request(app).post("/api/v1/vendors").set(adminKey).send({ businessName: "Mama Njeri Gas", payoutPhone: "12345" });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "invalid_phone" });
+    expect(createVendor).not.toHaveBeenCalled();
+});

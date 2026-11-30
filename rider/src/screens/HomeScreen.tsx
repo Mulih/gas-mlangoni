@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthContext";                                  
 import { getGreeting, firstName } from "../utils/greeting";
 import { formatKsh } from "../utils/format";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { DeliveryCodeForm } from "../components/DeliveryCodeForm";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
@@ -16,10 +17,10 @@ import { fonts, type } from "../theme/typography";
 type Props = BottomTabScreenProps<RiderTabParamList, "Home">;             // gives us navigation.navigate("Profile")
 
 // Backend status -> words a rider understands.
-const STATUS_LABELS: Record<string, string> = { ASSIGNED: "Assigned", EN_ROUTE: "On the way" };
+const STATUS_LABELS: Record<string, string> = { ASSIGNED: "Assigned", EN_ROUTE: "On the way", AUDIT_IN_PROGRESS: "Enter code" };
 
 export function HomeScreen({ navigation }: Props) {
-    const { order, offline } = useCurrentOrder();                         // current delivery + connection state
+    const { order, offline, reload } = useCurrentOrder();                 // current delivery + connection state
     const { rider } = useAuth();   
     const name = firstName(rider?.name);                                   // "Test Rider" -> "Test"
     const avatarLetter = name.charAt(0).toUpperCase() || "R";       // initial for the avatar, "R" for Rider as a fallback
@@ -90,9 +91,19 @@ export function HomeScreen({ navigation }: Props) {
                         <Text style={styles.label}>Amount</Text>
                         <Text style={styles.amount}>{formatKsh(order.totalAmount)}</Text>
 
-                        <View style={styles.buttonWrap}>
-                            <PrimaryButton title="Open in Maps" onPress={openMaps} />
-                        </View>
+                        {order.status === "AUDIT_IN_PROGRESS" ? (
+                            // The customer has confirmed the weight and has the code
+                            <DeliveryCodeForm onCompleted={reload} />
+                        ) : (
+                            <>
+                                <View style={styles.buttonWrap}>
+                                    <PrimaryButton title="Open in Maps" onPress={openMaps} />
+                                </View>
+                                <Text style={styles.handover}>
+                                    At the door: weigh the cylinder with the customer. They confirm the weight in their app and read you a 4-digit code.
+                                </Text>
+                            </>
+                        )}
                     </View>
                 ) : (
                     // No job (or the backend is unreachable): same black card, calm message.
@@ -133,6 +144,7 @@ const styles = StyleSheet.create({
     valueMuted: { ...type.body, color: colors.textOnDark },                                // phone number line
     amount: { ...type.display, fontSize: 28, lineHeight: 34, color: colors.white },        // the money, prominent
     buttonWrap: { alignSelf: "flex-start", marginTop: spacing[6] },                        // button hugs its text, not full width
+    handover: { ...type.body, color: colors.textOnDark, marginTop: spacing[4] },           // what happens on arrival
     emptyCard: { alignItems: "center", gap: spacing[2], paddingVertical: spacing[10] },    // centred empty state
     emptyTitle: { ...type.heading, color: colors.white, textAlign: "center" },             // empty-state headline
     emptyText: { ...type.body, color: colors.textOnDark, textAlign: "center" },            // empty-state hint

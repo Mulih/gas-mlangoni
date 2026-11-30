@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch, ApiError } from "../api/client";   // adds the rider's token for us
 import { useAuth } from "../auth/AuthContext";
 
-// What GET /riders/me/current-order returns (status is ASSIGNED or EN_ROUTE)
+// What GET /riders/me/current-order returns (status is ASSIGNED, EN_ROUTE or
+// AUDIT_IN_PROGRESS, which means the customer has the code ready)
 export interface CurrentOrder {
     id: string;
     brand: string;
     size: string;
     status: string;
+    deliveryCodeAttempts: number;                                     // wrong codes typed so far (5 locks it)
     totalAmount: string;                                              // Prisma Decimal arrives as a string
     customer: { name?: string; phone: string };
     address: { estateName: string; gpsLat: number; gpsLng: number };
@@ -19,6 +21,11 @@ export function useCurrentOrder() {
     const { refresh } = useAuth();                                  // used if the rider loses approval mid-shift
     const [order, setOrder] = useState<CurrentOrder | null>(null);
     const [offline, setOffline] = useState(false);
+    const [reloadCount, setReloadCount] = useState(0);
+
+    // Ask again now instead of waiting for the next tick, e.g. right after
+    // the rider completes a delivery. Changing reloadCount re-runs the effect.
+    const reload = useCallback(() => setReloadCount((n) => n + 1), []);
 
     useEffect(() => {
         let active = true;                                          // false after unmount, so no late state updates
@@ -46,7 +53,7 @@ export function useCurrentOrder() {
             active = false;
             clearInterval(interval);
         };
-    }, []);
+    }, [reloadCount]);
 
-    return { order, offline };
+    return { order, offline, reload };
 }

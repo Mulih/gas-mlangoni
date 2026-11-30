@@ -19,3 +19,7 @@ export const approvalSchema = z.object({
 export const availabilitySchema = z.object({
     available: z.boolean(),
 });
+// POST /riders/me/current-order/complete: the code the customer read out
+export const completeDeliverySchema = z.object({
+    code: z.string().regex(/^\d{4}$/, "code must be 4 digits"),
+});
