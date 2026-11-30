@@ -11,6 +11,7 @@ import { paymentsRouter } from "./modules/payments/paymentsRouter";
 import { authRouter } from "./modules/auth/authRouter";  // Google sign-in
 import { adminCors } from "./middleware/cors";
 import { docsRouter } from "./modules/docs/docsRouter";
+import { payoutsRouter } from "./modules/payouts/payoutsRouter";
 
 // Exported so both index.ts (the real server) and tests can use the same app
 export const app = express();
@@ -36,6 +37,7 @@ v1.use("/riders", ridersRouter);
 v1.use(ordersRouter);
 v1.use("/payments", paymentsRouter);
 v1.use("/auth", authRouter);  // POST /auth/google
+v1.use("/payouts", payoutsRouter);
 // Swagger UI and openapi.json in development only; production
 // doesn't advertise its routes, admin ones included
 if (process.env.NODE_ENV !== "production") v1.use(docsRouter);

@@ -5,6 +5,14 @@ import { prisma } from "../../lib/prisma";
 // rather than it look like an unexpected server failure
 export class OrderPricingError extends Error {}
 
+// Flat fee for MVP - the original spec's "Zone Delivery Fee" concept
+// is real but not for right now. Pricing and the payout split both
+// read these, so they can't disagree about what an order was made of.
+export const DELIVERY_FEE = 200;
+
+// Added for a NEW_CYLINDER order: the price of the cylinder itself
+export const NEW_CYLINDER_SURCHARGE = 1500;
+
 /**
  * Looks up the real, platform-set price for a brand+size, and confirms
  * the vendor actually has stock - entirely server-side, using nothing

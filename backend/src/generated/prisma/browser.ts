@@ -72,3 +72,8 @@ export type OtpChallenge = Prisma.OtpChallengeModel
  * 
  */
 export type Session = Prisma.SessionModel
+/**
+ * Model Payout
+ * 
+ */
+export type Payout = Prisma.PayoutModel

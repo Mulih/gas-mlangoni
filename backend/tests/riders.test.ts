@@ -4,8 +4,10 @@ import request from "supertest";
 // Fake database: only the calls these routes make. Sign-up creates the rider inside a transaction.
 vi.mock("../src/lib/prisma", () => {
     const rider = { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() };
+    const order = { findFirst: vi.fn(), updateMany: vi.fn() };
+    const payout = { createMany: vi.fn() };
     return {
-        prisma: { rider, order: { findFirst: vi.fn() }, $transaction: async (fn: any) => fn({ rider }) },
+        prisma: { rider, order, payout, $transaction: async (fn: any) => fn({ rider, order, payout }) },
     };
 });
 
@@ -31,6 +33,8 @@ const createRider = vi.mocked(prisma.rider.create);
 const updateRider = vi.mocked(prisma.rider.update);
 const setRiderStatus = vi.mocked(prisma.rider.updateMany);
 const findOrder = vi.mocked(prisma.order.findFirst);
+const updateOrders = vi.mocked(prisma.order.updateMany);
+const createPayouts = vi.mocked(prisma.payout.createMany);
 const checkCode = vi.mocked(verifyOtp);
 const useCode = vi.mocked(consumeOtp);
 const openSession = vi.mocked(createSession);
@@ -143,8 +147,104 @@ it("returns the current order of an approved rider, looked up by the token's rid
     const res = await request(app).get("/api/v1/riders/me/current-order").set(auth(riderToken));
     expect(res.status).toBe(200);
     expect(findOrder).toHaveBeenCalledWith(expect.objectContaining({
-        where: { riderId: "r-1", status: { in: ["EN_ROUTE", "ASSIGNED"] } },
+        where: { riderId: "r-1", status: { in: ["ASSIGNED", "EN_ROUTE", "AUDIT_IN_PROGRESS"] } },
+        omit: { deliveryCode: true },                                    // the rider must hear the code, not read it
     }));
+});
+
+// ---- Completing a delivery with the customer's code ----
+
+// K-Gas 13kg refill at 3,200 + 200 delivery = 3,400; the customer has confirmed the weight
+const waitingOrder = {
+    id: "o-1", status: "AUDIT_IN_PROGRESS", deliveryCode: "4821", deliveryCodeAttempts: 0,
+    vendorId: "v-1", totalAmount: "3400", orderType: "REFILL",
+    vendor: { payoutPhone: "+254700000001" }, rider: { phone: "+254712345678" },
+};
+const complete = (code: string) => request(app).post("/api/v1/riders/me/current-order/complete").set(auth(riderToken)).send({ code });
+
+it("completes the delivery with the right code, frees the rider and records both payouts", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+    findOrder.mockResolvedValue(waitingOrder as never);
+    updateOrders.mockResolvedValue({ count: 1 });   // the try is counted, then the order moves
+
+    const res = await complete("4821");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ orderId: "o-1", status: "DELIVERED", earnings: 180 });
+    // Only the rider's own order that is waiting for a code
+    expect(findOrder).toHaveBeenCalledWith(expect.objectContaining({ where: { riderId: "r-1", status: "AUDIT_IN_PROGRESS" } }));
+    // Only from AUDIT_IN_PROGRESS, and the code is used up
+    expect(updateOrders).toHaveBeenCalledWith({
+        where: { id: "o-1", status: "AUDIT_IN_PROGRESS" },
+        data: { status: "DELIVERED", deliveryCode: null },
+    });
+    expect(setRiderStatus).toHaveBeenCalledWith({ where: { id: "r-1", status: "ON_DELIVERY" }, data: { status: "AVAILABLE" } });
+    // 5% off 3,200 for the vendor, 10% off 200 for the rider
+    expect(createPayouts).toHaveBeenCalledWith({
+        data: [
+            { orderId: "o-1", recipient: "VENDOR", recipientId: "v-1", phone: "+254700000001", amount: 3040 },
+            { orderId: "o-1", recipient: "RIDER", recipientId: "r-1", phone: "+254712345678", amount: 180 },
+        ],
+    });
+});
+
+it("refuses a wrong code with the tries left, and completes nothing", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+    findOrder.mockResolvedValue({ ...waitingOrder, deliveryCodeAttempts: 2 } as never);
+    updateOrders.mockResolvedValue({ count: 1 });
+
+    const res = await complete("1111");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "invalid_code", attemptsLeft: 2 });   // this was try 3 of 5
+    // The try was counted, atomically and only under the limit
+    expect(updateOrders).toHaveBeenCalledWith({
+        where: { id: "o-1", deliveryCodeAttempts: { lt: 5 } },
+        data: { deliveryCodeAttempts: { increment: 1 } },
+    });
+    expect(updateOrders).toHaveBeenCalledTimes(1);
+    expect(createPayouts).not.toHaveBeenCalled();
+    expect(setRiderStatus).not.toHaveBeenCalled();
+});
+
+it("locks the code after 5 wrong tries, even for the right code", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+    findOrder.mockResolvedValue({ ...waitingOrder, deliveryCodeAttempts: 5 } as never);
+    updateOrders.mockResolvedValue({ count: 0 });   // the limit was already reached
+
+    const res = await complete("4821");
+
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({ error: "code_locked" });
+    expect(createPayouts).not.toHaveBeenCalled();
+});
+
+it("returns 409 no_code_yet before the customer has confirmed the weight", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+    findOrder.mockResolvedValue(null);   // no order of this rider in AUDIT_IN_PROGRESS
+    const res = await complete("4821");
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "no_code_yet" });
+});
+
+it("creates no second set of payouts when the same code arrives twice", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+    findOrder.mockResolvedValue(waitingOrder as never);
+    updateOrders
+        .mockResolvedValueOnce({ count: 1 })    // the try is counted
+        .mockResolvedValueOnce({ count: 0 });   // but the first request already delivered it
+    const res = await complete("4821");
+    expect(res.status).toBe(409);
+    expect(createPayouts).not.toHaveBeenCalled();
+    expect(setRiderStatus).not.toHaveBeenCalled();
+});
+
+it("refuses a PENDING rider and a code that isn't 4 digits", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "PENDING" } as never);
+    expect((await complete("4821")).status).toBe(403);
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
+    expect((await complete("48")).status).toBe(400);
+    expect(findOrder).not.toHaveBeenCalled();
 });
 
 it("saves a push token for the signed-in rider", async () => {

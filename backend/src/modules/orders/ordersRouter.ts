@@ -6,7 +6,8 @@ import { assertValidTransition, InvalidOrderTransitionError } from "./orderState
 // import { initiateStkPush } from "../payments/darajaClient";
 import { startStkPush } from "../payments/paymentProvider";
 import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "./ordersSchemas";
-import { resolveOrderPricing, OrderPricingError } from "./orderPricing";
+import { resolveOrderPricing, OrderPricingError, DELIVERY_FEE, NEW_CYLINDER_SURCHARGE } from "./orderPricing";
+import { newDeliveryCode } from "./deliveryCode";
 import { dispatchOrder } from "./dispatch";
 
 
@@ -39,18 +40,11 @@ ordersRouter.post(
             return res.status(400).json({ error: "AddressId does not belong to this customer" });
         }
 
-        // Flat fee for MVP - the original spec's "Zone Delivery Fee" concept
-        // is real but not for right now. This constant is the one place to change if/when
-        // zone-based pricing gets built later; nothing else in this file needs to know about it
-        const DELIVERY_FEE = 200;
-
-        const NEW_CYLINDER_SURCHAGE = 1500;
-
         // Pricing and stock, resolved entirely server-side
         let totalAmount;
         try {
             const pricing = await resolveOrderPricing(vendorId, brand, size);
-            totalAmount = Number(pricing.totalAmount) + DELIVERY_FEE + (orderType === "NEW_CYLINDER" ? NEW_CYLINDER_SURCHAGE : 0);
+            totalAmount = Number(pricing.totalAmount) + DELIVERY_FEE + (orderType === "NEW_CYLINDER" ? NEW_CYLINDER_SURCHARGE : 0);
         } catch (err) {
             if (err instanceof OrderPricingError) {
                 return res.status(400).json({ error: err.message });
@@ -219,9 +213,11 @@ ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", requireCustom
 });
 
 // PATCH /orders/:orderId/confirm-delivery - the customer enters the
-// weight shown on the rider's scale and confirms. Two automated transitions in one call
-// since there's no separate rider-side "arrived" trigger, and no
-// dispute path yet every confirmation will go straight through.
+// weight shown on the rider's scale and confirms it. The order waits in
+// AUDIT_IN_PROGRESS with a fresh 4-digit code, which the customer reads
+// out to the rider; the rider typing it (POST /riders/me/current-order/complete)
+// is what completes the delivery. There's no weight tolerance check or
+// dispute path yet, so every confirmation is accepted.
 ordersRouter.patch<{ orderId: string }>(
     "/orders/:orderId/confirm-delivery",
     requireCustomer,
@@ -231,29 +227,40 @@ ordersRouter.patch<{ orderId: string }>(
         const order = await prisma.order.findFirst({ where: ownOrder(req) });
         if (!order) return res.status(404).json({ error: "order not found" });
 
-        try {
-            assertValidTransition(order.status, "AUDIT_IN_PROGRESS");
-        } catch (err) {
-            if (err instanceof InvalidOrderTransitionError) return res.status(400).json({ error: err.message });
-            throw err;
+        // Confirming again while the rider hasn't typed the code yet is
+        // allowed: it replaces the weight and gives a new code, which is
+        // how a customer unlocks a code the rider got wrong 5 times.
+        if (order.status !== "AUDIT_IN_PROGRESS") {
+            try {
+                assertValidTransition(order.status, "AUDIT_IN_PROGRESS");
+            } catch (err) {
+                if (err instanceof InvalidOrderTransitionError) return res.status(400).json({ error: err.message });
+                throw err;
+            }
         }
 
-        await prisma.order.update({ where: { id: order.id }, data: { status: "AUDIT_IN_PROGRESS" } });
-        assertValidTransition("AUDIT_IN_PROGRESS", "DELIVERED");
-
-        const updated = await prisma.order.update({ where: { id: order.id }, data: { status: "DELIVERED" }, include: { rider: { select: riderSelect } } });
-
-        await prisma.weightAuditLog.create({ data: { orderId: order.id, measuredWeight, customerConfirmed: true } });
-
-        // The rider is free for the next job. Only from ON_DELIVERY,
-        // so a status an admin changed in the meantime isn't overwritten.
-        if (order.riderId) {
-            await prisma.rider.updateMany({
-                where: { id: order.riderId, status: "ON_DELIVERY" },
-                data: { status: "AVAILABLE" },
+        const updated = await prisma.$transaction(async (tx) => {
+            // Only if the status is still the one we just checked: if the
+            // rider completed the delivery a moment ago, this changes nothing
+            // instead of pulling a DELIVERED order back
+            const { count } = await tx.order.updateMany({
+                where: { id: order.id, status: order.status },
+                data: { status: "AUDIT_IN_PROGRESS", deliveryCode: newDeliveryCode(), deliveryCodeAttempts: 0 },
             });
-        }
+            if (count === 0) return null;
 
+            // One weight per order: a second confirmation replaces the first
+            await tx.weightAuditLog.upsert({
+                where: { orderId: order.id },
+                create: { orderId: order.id, measuredWeight, customerConfirmed: true },
+                update: { measuredWeight, recordedAt: new Date() },
+            });
+
+            return tx.order.findUnique({ where: { id: order.id }, include: { rider: { select: riderSelect } } });
+        });
+        if (!updated) return res.status(409).json({ error: "order_changed" });
+
+        // The code is in the answer: this is the order's own customer
         res.json(updated);
     },
 );

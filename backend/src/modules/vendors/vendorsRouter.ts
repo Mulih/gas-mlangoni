@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { requireAdmin } from "../../middleware/roleAuth";
 import { createVendorSchema, setInventorySchema } from "./vendorsSchemas";
+import { normalisePhone } from "../auth/phone";
 
 export const vendorsRouter = Router();
 
@@ -10,11 +11,19 @@ export const vendorsRouter = Router();
 vendorsRouter.post("/", requireAdmin, validate(createVendorSchema), async (req, res) => {
     const { businessName, epraPermitNumber } = req.body;
 
+    // Stored as +254..., the format payouts send to
+    let payoutPhone: string | undefined;
+    if (req.body.payoutPhone !== undefined) {
+        const phone = normalisePhone(req.body.payoutPhone);
+        if (!phone) return res.status(400).json({ error: "invalid_phone" });
+        payoutPhone = phone;
+    }
+
     // permitStatus isn't set here. It uses the schema's @default(PENDING)
     // from schema.prisma, which is the only valid starting state for a 
     // brand-new vendor.
     const vendor = await prisma.vendor.create({
-        data: { businessName, epraPermitNumber },
+        data: { businessName, epraPermitNumber, payoutPhone },
     });
 
     res.status(201).json(vendor);

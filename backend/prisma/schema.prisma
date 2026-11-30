@@ -109,6 +109,10 @@ model Vendor {
   googleId String? @unique @map("google_id")
   email  String? @unique
 
+  // The M-Pesa number the vendor is paid on (+2547XXXXXXXX). Optional
+  // because vendors created before payouts don't have one yet.
+  payoutPhone String? @map("payout_phone")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   inventory InventoryStock[]
@@ -268,6 +272,17 @@ model Order {
 
   weightAuditLog WeightAuditLog?
 
+  // The 4-digit code the customer reads out to the rider. Set when the
+  // customer confirms the weight, cleared once the rider has used it.
+  // Stored as plain digits so the customer app can show it again after
+  // a restart; only the owning customer's routes ever return it.
+  deliveryCode String? @map("delivery_code")
+
+  // Wrong codes the rider has typed for this order; locked at 5
+  deliveryCodeAttempts Int @default(0) @map("delivery_code_attempts")
+
+  payouts Payout[]
+
   @@index([customerId])
   @@index([vendorId])
 
@@ -423,4 +438,52 @@ model Session {
   // "all sessions in this family" (theft response)
   @@index([familyId])
   @@map("sessions")
+}
+
+// Money owed out of escrow once a delivery is complete: one row for the
+// vendor, one for the rider. The amount is fixed when the row is created,
+// so changing a commission rate later never changes what an old order owes.
+model Payout {
+  id String @id @default(uuid())
+
+  orderId String @map("order_id")
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  recipient PayoutRecipient
+
+  // The vendor's or rider's id. Not a foreign key, because it points at
+  // a different table depending on recipient.
+  recipientId String @map("recipient_id")
+
+  // The M-Pesa number to pay, copied at creation. Null when the vendor
+  // had no payoutPhone yet.
+  phone String?
+
+  // Whole shillings: M-Pesa B2C only sends whole amounts
+  amount Decimal @db.Decimal(10, 2)
+
+  status PayoutStatus @default(PENDING)
+
+  // Set by the admin after paying by hand (later: by the B2C result)
+  mpesaReceipt String?   @unique @map("mpesa_receipt")
+  paidAt       DateTime? @map("paid_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // One payout per recipient per order, so a double tap can't pay twice
+  @@unique([orderId, recipient])
+  @@index([status])
+  @@map("payouts")
+}
+
+enum PayoutRecipient {
+  VENDOR
+  RIDER
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  FAILED
 }

@@ -7,6 +7,9 @@ import { z } from "zod";
 export const createVendorSchema = z.object({
     businessName: z.string().min(1, "businessName is required"),
     epraPermitNumber: z.string().optional(),
+    // The M-Pesa number payouts go to. Normalised in the route (like rider
+    // sign-up), so it answers with the stable invalid_phone code.
+    payoutPhone: z.string().optional(),
 });
 
 // Schema for POST /vendors/:vendorId/inventory. No price field

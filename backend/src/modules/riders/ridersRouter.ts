@@ -7,7 +7,10 @@ import { verifyOtp, consumeOtp, OtpError } from "../auth/otp";
 import { sendOtpError } from "../auth/otpResponse";
 import { createSession } from "../auth/sessions";
 import { riderProfileSelect } from "./riderProfile";
-import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema } from "./ridersSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema } from "./ridersSchemas";
+import { assertValidTransition } from "../orders/orderStateMachine";
+import { MAX_DELIVERY_CODE_ATTEMPTS, deliveryCodesMatch } from "../orders/deliveryCode";
+import { splitPayout, commissionPercent } from "../payouts/payoutSplit";
 
 export const ridersRouter = Router();
 
@@ -66,11 +69,90 @@ ridersRouter.get("/me", requireRole("rider"), async (req, res) => {
 // GET /riders/me/current-order: the job in progress. Approved riders only.
 ridersRouter.get("/me/current-order", requireRole("rider"), requireApproved, async (req, res) => {
     const order = await prisma.order.findFirst({
-        where: { riderId: req.auth!.sub, status: { in: ["EN_ROUTE", "ASSIGNED"] } },   // the id comes from the token, never the URL
+        // AUDIT_IN_PROGRESS: the customer has confirmed the weight and the app asks for the code
+        where: { riderId: req.auth!.sub, status: { in: ["ASSIGNED", "EN_ROUTE", "AUDIT_IN_PROGRESS"] } },   // the id comes from the token, never the URL
         include: { customer: true, address: true },                                     // the app shows both
+        omit: { deliveryCode: true },                                                   // the rider must hear it from the customer
     });
     res.json(order);                                                                     // null when there's no job
 });
+
+// POST /riders/me/current-order/complete: the rider types the code the
+// customer read out. Proves the rider is standing with the customer,
+// completes the delivery and records what the vendor and rider are owed.
+ridersRouter.post(
+    "/me/current-order/complete",
+    requireRole("rider"),
+    requireApproved,
+    validate(completeDeliverySchema),
+    async (req, res) => {
+        const riderId = req.auth!.sub;
+        const order = await prisma.order.findFirst({
+            where: { riderId, status: "AUDIT_IN_PROGRESS" },
+            include: { vendor: { select: { payoutPhone: true } }, rider: { select: { phone: true } } },
+        });
+        // Nothing to complete until the customer has confirmed the weight
+        if (!order?.deliveryCode) return res.status(409).json({ error: "no_code_yet" });
+
+        // Worked out before anything is written: a missing commission
+        // rate fails here (500) without using up one of the rider's tries
+        const split = splitPayout(
+            order,
+            commissionPercent("VENDOR_COMMISSION_PERCENT"),
+            commissionPercent("RIDER_COMMISSION_PERCENT"),
+        );
+
+        // Count the try first, in one conditional update. Two requests at
+        // the same moment can't both slip under the limit, the same idea
+        // as the availability switch below.
+        const { count: allowed } = await prisma.order.updateMany({
+            where: { id: order.id, deliveryCodeAttempts: { lt: MAX_DELIVERY_CODE_ATTEMPTS } },
+            data: { deliveryCodeAttempts: { increment: 1 } },
+        });
+        // The customer can make a new code by confirming the weight again
+        if (allowed === 0) return res.status(429).json({ error: "code_locked" });
+
+        if (!deliveryCodesMatch(order.deliveryCode, req.body.code)) {
+            const attemptsLeft = Math.max(0, MAX_DELIVERY_CODE_ATTEMPTS - order.deliveryCodeAttempts - 1);
+            return res.status(400).json({ error: "invalid_code", attemptsLeft });
+        }
+
+        assertValidTransition("AUDIT_IN_PROGRESS", "DELIVERED");
+
+        // All or nothing: a delivered order always has its payouts, and
+        // the rider is never freed for an order that didn't complete
+        const delivered = await prisma.$transaction(async (tx) => {
+            // Only from AUDIT_IN_PROGRESS, so a double tap finds nothing
+            // to change the second time and can't create payouts twice
+            const { count } = await tx.order.updateMany({
+                where: { id: order.id, status: "AUDIT_IN_PROGRESS" },
+                data: { status: "DELIVERED", deliveryCode: null },   // used up
+            });
+            if (count === 0) return false;
+
+            // Free for the next job; only from ON_DELIVERY, so a status an
+            // admin changed in the meantime isn't overwritten
+            await tx.rider.updateMany({
+                where: { id: riderId, status: "ON_DELIVERY" },
+                data: { status: "AVAILABLE" },
+            });
+
+            // Phones are copied now, so a later change of number doesn't
+            // redirect money that was already owed
+            await tx.payout.createMany({
+                data: [
+                    { orderId: order.id, recipient: "VENDOR", recipientId: order.vendorId, phone: order.vendor.payoutPhone, amount: split.vendor },
+                    { orderId: order.id, recipient: "RIDER", recipientId: riderId, phone: order.rider?.phone ?? null, amount: split.rider },
+                ],
+            });
+            return true;
+        });
+        if (!delivered) return res.status(409).json({ error: "no_code_yet" });
+
+        // The rider app shows what they earned on this job
+        res.json({ orderId: order.id, status: "DELIVERED", earnings: split.rider });
+    },
+);
 
 // PATCH /riders/me/push-token: save this phone's Expo push token
 ridersRouter.patch("/me/push-token", requireRole("rider"), validate(RegisterPushTokenSchema), async (req, res) => {

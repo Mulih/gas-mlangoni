@@ -15,13 +15,15 @@ type Props = NativeStackScreenProps<RootStackParamList, "Tracking">;
 
 interface OrderWithRider {
     status: string;
+    // Set once the weight is confirmed: the customer reads it out to the rider
+    deliveryCode: string | null;
     rider: { name: string; phone: string; photoUrl: string } | null;
     address: { estateName: string; gpsLat: number; gpsLng: number };
 }
 
 const STATUS_LABELS: Record<string, string> = {
     ESCROW_HELD: "Payment Confirmed", DISPATCHING: "Finding Rider", DISPATCH_TIMEOUT: "Delayed - Reassigning",
-    ASSIGNED: "Rider Assigned", EN_ROUTE: "Out for Delivery", AUDIT_IN_PROGRESS: "Arriving",
+    ASSIGNED: "Rider Assigned", EN_ROUTE: "Out for Delivery", AUDIT_IN_PROGRESS: "Give Rider the Code",
     DELIVERED: "Delivered", PAYOUT_RELEASED: "Delivered", COMPLETED: "Completed",
 };
 
@@ -31,6 +33,8 @@ export function TrackingScreen({ route }: Props) {
     const [weightInput, setWeightInput] = useState("");
     const [confirming, setConfirming] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // While waiting for the rider, the weight form is hidden behind "Get a new code"
+    const [showWeightForm, setShowWeightForm] = useState(false);
 
     useEffect(() => {
         // Polling, no push mechanism exists yet
@@ -55,7 +59,9 @@ export function TrackingScreen({ route }: Props) {
         setConfirming(true);
         setError(null);
         try {
+            // The answer carries the new code, so it shows without waiting for the next poll
             setOrder(await api.patch<OrderWithRider>(`/orders/${orderId}/confirm-delivery`, { measuredWeight }));
+            setShowWeightForm(false);
         } catch (err) {
             setError (err instanceof ApiError ? err.message : "Failed to confirm delivery");
         } finally {
@@ -64,6 +70,9 @@ export function TrackingScreen({ route }: Props) {
     }
 
     if (!order) return <View style={styles.centered}><ActivityIndicator color={colors.primary} size="large" /></View>;
+
+    // The customer has confirmed the weight; the rider still has to type the code
+    const waitingForRider = order.status === "AUDIT_IN_PROGRESS";
 
     return (
         <View style={styles.container}>
@@ -91,9 +100,25 @@ export function TrackingScreen({ route }: Props) {
                 <Card style={styles.riderCard}><Text style={styles.waitingText}>Waiting for a rider to be assigned...</Text></Card>
             )}
 
-            {order.status === "EN_ROUTE" && (
+            {waitingForRider && order.deliveryCode && (
+                <Card style={styles.codeCard}>
+                    <Text style={styles.sectionLabel}>Give this code to your rider</Text>
+                    {/* Spaced digits are easier to read out; screen readers get them one by one */}
+                    <Text style={styles.code} accessibilityLabel={`Delivery code ${order.deliveryCode.split("").join(" ")}`}>
+                        {order.deliveryCode}
+                    </Text>
+                    <Text style={styles.helperText}>Only share it once the cylinder is in front of you. The rider enters it to complete your delivery.</Text>
+                    {!showWeightForm && (
+                        <Pressable onPress={() => setShowWeightForm(true)} accessibilityRole="button">
+                            <Text style={styles.link}>Wrong weight, or the rider says the code is locked? Get a new code</Text>
+                        </Pressable>
+                    )}
+                </Card>
+            )}
+
+            {(order.status === "EN_ROUTE" || (waitingForRider && showWeightForm)) && (
                 <Card>
-                    <Text style={styles.sectionLabel}>Confirm Delivery</Text>
+                    <Text style={styles.sectionLabel}>{waitingForRider ? "New Code" : "Confirm Delivery"}</Text>
                     <Text style={styles.helperText}>Enter the weight shown on the rider's scale to confirm your delivery.</Text>
                     <TextInput
                       style={styles.weightInput}
@@ -104,11 +129,11 @@ export function TrackingScreen({ route }: Props) {
                       onChangeText={setWeightInput}
                     />
                     {error ? <Text style={styles.error}>{error}</Text> : null}
-                    {confirming ? <ActivityIndicator color={colors.primary} /> : <PrimaryButton title="Confirm Delivery" onPress={handleConfirmDelivery} />}
+                    {confirming ? <ActivityIndicator color={colors.primary} /> : <PrimaryButton title={waitingForRider ? "Get New Code" : "Confirm Delivery"} onPress={handleConfirmDelivery} />}
                 </Card>
             )}
 
-            {order.status === "DELIVERED" && (
+            {["DELIVERED", "PAYOUT_RELEASED", "COMPLETED"].includes(order.status) && (
                 <Card style={styles.successCard}><Text style={styles.successText}>Delivered ✓</Text></Card>
             )}
             <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -142,5 +167,8 @@ const styles = StyleSheet.create({
     weightInput: { borderWidth: 1, borderColor: colors.borderLight, borderRadius: radius.md, padding: spacing[3], fontSize: 16, color: colors.textPrimary, marginBottom: spacing[3] },
     error: { color: colors.error, marginBottom: spacing[3], fontSize: 13 },
     successCard: { alignItems: "center" },
+    codeCard: { alignItems: "center", gap: spacing[2] },
+    code: { fontSize: 44, fontWeight: "800", letterSpacing: 12, color: colors.textPrimary },
+    link: { color: colors.primary, fontWeight: "700", fontSize: 13, textAlign: "center" },
     successText: { fontSize: 18, fontWeight: "700", color: colors.success },
 });

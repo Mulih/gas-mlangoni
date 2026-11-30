@@ -16,7 +16,7 @@ export const STATUS_LABELS: Record<string, string> = {
     DISPATCH_TIMEOUT: "Delayed",
     ASSIGNED: "Rider assigned",
     EN_ROUTE: "Out for delivery",
-    AUDIT_IN_PROGRESS: "Arriving",
+    AUDIT_IN_PROGRESS: "Give rider the code",
     AUDIT_FAILED: "Under review",
     DELIVERED: "Delivered",
     PAYOUT_RELEASED: "Delivered",
@@ -33,7 +33,7 @@ export const STATUS_MESSAGES: Record<string, string> = {
     DISPATCH_TIMEOUT: "Taking longer than usual",
     ASSIGNED: "A rider is collecting your gas",
     EN_ROUTE: "Your LPG is on the way!",
-    AUDIT_IN_PROGRESS: "Weight check in progress",
+    AUDIT_IN_PROGRESS: "Read your code to the rider to finish",
     AUDIT_FAILED: "Our team is reviewing this order",
 };
 
