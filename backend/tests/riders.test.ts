@@ -6,8 +6,9 @@ vi.mock("../src/lib/prisma", () => {
     const rider = { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() };
     const order = { findFirst: vi.fn(), updateMany: vi.fn() };
     const payout = { createMany: vi.fn() };
+    const riderLocation = { upsert: vi.fn() };
     return {
-        prisma: { rider, order, payout, $transaction: async (fn: any) => fn({ rider, order, payout }) },
+        prisma: { rider, order, payout, riderLocation, $transaction: async (fn: any) => fn({ rider, order, payout }) },
     };
 });
 
@@ -35,6 +36,7 @@ const setRiderStatus = vi.mocked(prisma.rider.updateMany);
 const findOrder = vi.mocked(prisma.order.findFirst);
 const updateOrders = vi.mocked(prisma.order.updateMany);
 const createPayouts = vi.mocked(prisma.payout.createMany);
+const saveLocation = vi.mocked(prisma.riderLocation.upsert);
 const checkCode = vi.mocked(verifyOtp);
 const useCode = vi.mocked(consumeOtp);
 const openSession = vi.mocked(createSession);
@@ -245,6 +247,36 @@ it("refuses a PENDING rider and a code that isn't 4 digits", async () => {
     findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED" } as never);
     expect((await complete("48")).status).toBe(400);
     expect(findOrder).not.toHaveBeenCalled();
+});
+
+// ---- Location, only while online ----
+
+const sendLocation = (body: object) => request(app).post("/api/v1/riders/me/location").set(auth(riderToken)).send(body);
+
+it("saves an online rider's position, replacing the last one", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED", status: "AVAILABLE" } as never);
+    const res = await sendLocation({ lat: -1.29, lng: 36.78 });
+    expect(res.status).toBe(204);
+    expect(saveLocation).toHaveBeenCalledWith({
+        where: { riderId: "r-1" },
+        create: { riderId: "r-1", lat: -1.29, lng: 36.78 },
+        update: { lat: -1.29, lng: 36.78 },
+    });
+});
+
+it("never stores an offline rider's position", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED", status: "OFFLINE" } as never);
+    const res = await sendLocation({ lat: -1.29, lng: 36.78 });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "offline" });
+    expect(saveLocation).not.toHaveBeenCalled();
+});
+
+it("refuses a position that isn't on the map", async () => {
+    findRider.mockResolvedValue({ id: "r-1", approvalStatus: "APPROVED", status: "AVAILABLE" } as never);
+    expect((await sendLocation({ lat: 91, lng: 36.78 })).status).toBe(400);
+    expect((await sendLocation({ lat: -1.29 })).status).toBe(400);
+    expect(saveLocation).not.toHaveBeenCalled();
 });
 
 it("saves a push token for the signed-in rider", async () => {

@@ -8,6 +8,7 @@ import { startStkPush } from "../payments/paymentProvider";
 import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "./ordersSchemas";
 import { resolveOrderPricing, OrderPricingError, DELIVERY_FEE, NEW_CYLINDER_SURCHARGE } from "./orderPricing";
 import { newDeliveryCode } from "./deliveryCode";
+import { nearestVendorWithStock } from "../matching/matching";
 import { dispatchOrder } from "./dispatch";
 
 
@@ -30,7 +31,7 @@ ordersRouter.post(
     validate(createOrderSchema),
     async (req, res) => {
         const customerId = req.auth!.sub;
-        const { vendorId, addressId, brand, size, deliveryMode, orderType } = req.body;
+        const { addressId, brand, size, deliveryMode, orderType } = req.body;
 
         // The ownership check the schema itself can't enforce, flagged when
         // we added addressId: confirm this address actually belongs to this
@@ -39,6 +40,14 @@ ordersRouter.post(
         if (!address || address.customerId != customerId) {
             return res.status(400).json({ error: "AddressId does not belong to this customer" });
         }
+
+        // The nearest open, verified vendor that has this brand + size,
+        // within MATCH_RADIUS_KM of the delivery address
+        const vendor = await nearestVendorWithStock({ lat: address.gpsLat, lng: address.gpsLng }, brand, size);
+        if (!vendor) {
+            return res.status(400).json({ error: "not_available_here" });
+        }
+        const vendorId = vendor.id;
 
         // Pricing and stock, resolved entirely server-side
         let totalAmount;

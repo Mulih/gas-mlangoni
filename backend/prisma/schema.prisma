@@ -113,6 +113,15 @@ model Vendor {
   // because vendors created before payouts don't have one yet.
   payoutPhone String? @map("payout_phone")
 
+  // Where the vendor is, for "nearest vendor with stock". Null until an
+  // admin sets it; a vendor without a location is never matched.
+  lat Float?
+  lng Float?
+
+  // Taking orders right now. Off by default, so a new vendor isn't sent
+  // orders before they're ready; the vendor app will switch it later.
+  isOpen Boolean @default(false) @map("is_open")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   inventory InventoryStock[]
@@ -197,6 +206,8 @@ model Rider {
   pushToken String? @map("push-token")
 
   orders Order[]
+
+  location RiderLocation?
 
   @@map("riders")
 }
@@ -486,4 +497,21 @@ enum PayoutStatus {
   PENDING
   PAID
   FAILED
+}
+
+// The rider's last known position, sent by the rider app while they are
+// online (AVAILABLE or ON_DELIVERY). One row per rider, overwritten on
+// every update: we keep where they are now, not a history of where
+// they've been.
+model RiderLocation {
+  riderId String @id @map("rider_id")
+  rider   Rider  @relation(fields: [riderId], references: [id])
+
+  lat Float
+  lng Float
+
+  // When it was last sent; dispatch ignores positions older than 2 minutes
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("rider_locations")
 }

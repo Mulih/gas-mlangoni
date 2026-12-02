@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { requireAdmin } from "../../middleware/roleAuth";
-import { createVendorSchema, setInventorySchema } from "./vendorsSchemas";
+import { createVendorSchema, setInventorySchema, updateVendorSchema } from "./vendorsSchemas";
 import { normalisePhone } from "../auth/phone";
 
 export const vendorsRouter = Router();
@@ -28,6 +28,31 @@ vendorsRouter.post("/", requireAdmin, validate(createVendorSchema), async (req, 
 
     res.status(201).json(vendor);
 })
+
+// PATCH /vendors/:vendorId - admin sets what matching needs: location,
+// open or closed, verified permit, payout number. Only the fields sent change.
+vendorsRouter.patch<{ vendorId: string }>("/:vendorId", requireAdmin, validate(updateVendorSchema), async (req, res) => {
+    const { vendorId } = req.params;
+    const { lat, lng, isOpen, permitStatus } = req.body;
+
+    let payoutPhone: string | undefined;
+    if (req.body.payoutPhone !== undefined) {
+        const phone = normalisePhone(req.body.payoutPhone);
+        if (!phone) return res.status(400).json({ error: "invalid_phone" });
+        payoutPhone = phone;
+    }
+
+    if (!(await prisma.vendor.findUnique({ where: { id: vendorId } }))) {
+        return res.status(404).json({ error: "vendor not found" });
+    }
+
+    // undefined fields are left out of the update by Prisma, so they keep their value
+    const vendor = await prisma.vendor.update({
+        where: { id: vendorId },
+        data: { lat, lng, isOpen, permitStatus, payoutPhone },
+    });
+    res.json(vendor);
+});
 
 // POST /vendors/:vendorId/inventory - a vendor reports their current
 // stock for a brand+size. Also an upsert, same reasoning as cylinder

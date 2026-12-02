@@ -20,8 +20,20 @@ export type VendorModel = runtime.Types.Result.DefaultSelection<Prisma.$VendorPa
 
 export type AggregateVendor = {
   _count: VendorCountAggregateOutputType | null
+  _avg: VendorAvgAggregateOutputType | null
+  _sum: VendorSumAggregateOutputType | null
   _min: VendorMinAggregateOutputType | null
   _max: VendorMaxAggregateOutputType | null
+}
+
+export type VendorAvgAggregateOutputType = {
+  lat: number | null
+  lng: number | null
+}
+
+export type VendorSumAggregateOutputType = {
+  lat: number | null
+  lng: number | null
 }
 
 export type VendorMinAggregateOutputType = {
@@ -33,6 +45,9 @@ export type VendorMinAggregateOutputType = {
   googleId: string | null
   email: string | null
   payoutPhone: string | null
+  lat: number | null
+  lng: number | null
+  isOpen: boolean | null
   createdAt: Date | null
 }
 
@@ -45,6 +60,9 @@ export type VendorMaxAggregateOutputType = {
   googleId: string | null
   email: string | null
   payoutPhone: string | null
+  lat: number | null
+  lng: number | null
+  isOpen: boolean | null
   createdAt: Date | null
 }
 
@@ -57,10 +75,23 @@ export type VendorCountAggregateOutputType = {
   googleId: number
   email: number
   payoutPhone: number
+  lat: number
+  lng: number
+  isOpen: number
   createdAt: number
   _all: number
 }
 
+
+export type VendorAvgAggregateInputType = {
+  lat?: true
+  lng?: true
+}
+
+export type VendorSumAggregateInputType = {
+  lat?: true
+  lng?: true
+}
 
 export type VendorMinAggregateInputType = {
   id?: true
@@ -71,6 +102,9 @@ export type VendorMinAggregateInputType = {
   googleId?: true
   email?: true
   payoutPhone?: true
+  lat?: true
+  lng?: true
+  isOpen?: true
   createdAt?: true
 }
 
@@ -83,6 +117,9 @@ export type VendorMaxAggregateInputType = {
   googleId?: true
   email?: true
   payoutPhone?: true
+  lat?: true
+  lng?: true
+  isOpen?: true
   createdAt?: true
 }
 
@@ -95,6 +132,9 @@ export type VendorCountAggregateInputType = {
   googleId?: true
   email?: true
   payoutPhone?: true
+  lat?: true
+  lng?: true
+  isOpen?: true
   createdAt?: true
   _all?: true
 }
@@ -137,6 +177,18 @@ export type VendorAggregateArgs<ExtArgs extends runtime.Types.Extensions.Interna
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: VendorAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: VendorSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: VendorMinAggregateInputType
@@ -167,6 +219,8 @@ export type VendorGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   _count?: VendorCountAggregateInputType | true
+  _avg?: VendorAvgAggregateInputType
+  _sum?: VendorSumAggregateInputType
   _min?: VendorMinAggregateInputType
   _max?: VendorMaxAggregateInputType
 }
@@ -180,8 +234,13 @@ export type VendorGroupByOutputType = {
   googleId: string | null
   email: string | null
   payoutPhone: string | null
+  lat: number | null
+  lng: number | null
+  isOpen: boolean
   createdAt: Date
   _count: VendorCountAggregateOutputType | null
+  _avg: VendorAvgAggregateOutputType | null
+  _sum: VendorSumAggregateOutputType | null
   _min: VendorMinAggregateOutputType | null
   _max: VendorMaxAggregateOutputType | null
 }
@@ -213,6 +272,9 @@ export type VendorWhereInput = {
   googleId?: Prisma.StringNullableFilter<"Vendor"> | string | null
   email?: Prisma.StringNullableFilter<"Vendor"> | string | null
   payoutPhone?: Prisma.StringNullableFilter<"Vendor"> | string | null
+  lat?: Prisma.FloatNullableFilter<"Vendor"> | number | null
+  lng?: Prisma.FloatNullableFilter<"Vendor"> | number | null
+  isOpen?: Prisma.BoolFilter<"Vendor"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Vendor"> | Date | string
   inventory?: Prisma.InventoryStockListRelationFilter
   orders?: Prisma.OrderListRelationFilter
@@ -227,6 +289,9 @@ export type VendorOrderByWithRelationInput = {
   googleId?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   payoutPhone?: Prisma.SortOrderInput | Prisma.SortOrder
+  lat?: Prisma.SortOrderInput | Prisma.SortOrder
+  lng?: Prisma.SortOrderInput | Prisma.SortOrder
+  isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   inventory?: Prisma.InventoryStockOrderByRelationAggregateInput
   orders?: Prisma.OrderOrderByRelationAggregateInput
@@ -244,6 +309,9 @@ export type VendorWhereUniqueInput = Prisma.AtLeast<{
   permitStatus?: Prisma.EnumPermitStatusFilter<"Vendor"> | $Enums.PermitStatus
   permitExpiry?: Prisma.DateTimeNullableFilter<"Vendor"> | Date | string | null
   payoutPhone?: Prisma.StringNullableFilter<"Vendor"> | string | null
+  lat?: Prisma.FloatNullableFilter<"Vendor"> | number | null
+  lng?: Prisma.FloatNullableFilter<"Vendor"> | number | null
+  isOpen?: Prisma.BoolFilter<"Vendor"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Vendor"> | Date | string
   inventory?: Prisma.InventoryStockListRelationFilter
   orders?: Prisma.OrderListRelationFilter
@@ -258,10 +326,15 @@ export type VendorOrderByWithAggregationInput = {
   googleId?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   payoutPhone?: Prisma.SortOrderInput | Prisma.SortOrder
+  lat?: Prisma.SortOrderInput | Prisma.SortOrder
+  lng?: Prisma.SortOrderInput | Prisma.SortOrder
+  isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.VendorCountOrderByAggregateInput
+  _avg?: Prisma.VendorAvgOrderByAggregateInput
   _max?: Prisma.VendorMaxOrderByAggregateInput
   _min?: Prisma.VendorMinOrderByAggregateInput
+  _sum?: Prisma.VendorSumOrderByAggregateInput
 }
 
 export type VendorScalarWhereWithAggregatesInput = {
@@ -276,6 +349,9 @@ export type VendorScalarWhereWithAggregatesInput = {
   googleId?: Prisma.StringNullableWithAggregatesFilter<"Vendor"> | string | null
   email?: Prisma.StringNullableWithAggregatesFilter<"Vendor"> | string | null
   payoutPhone?: Prisma.StringNullableWithAggregatesFilter<"Vendor"> | string | null
+  lat?: Prisma.FloatNullableWithAggregatesFilter<"Vendor"> | number | null
+  lng?: Prisma.FloatNullableWithAggregatesFilter<"Vendor"> | number | null
+  isOpen?: Prisma.BoolWithAggregatesFilter<"Vendor"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Vendor"> | Date | string
 }
 
@@ -288,6 +364,9 @@ export type VendorCreateInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
   inventory?: Prisma.InventoryStockCreateNestedManyWithoutVendorInput
   orders?: Prisma.OrderCreateNestedManyWithoutVendorInput
@@ -302,6 +381,9 @@ export type VendorUncheckedCreateInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
   inventory?: Prisma.InventoryStockUncheckedCreateNestedManyWithoutVendorInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutVendorInput
@@ -316,6 +398,9 @@ export type VendorUpdateInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventory?: Prisma.InventoryStockUpdateManyWithoutVendorNestedInput
   orders?: Prisma.OrderUpdateManyWithoutVendorNestedInput
@@ -330,6 +415,9 @@ export type VendorUncheckedUpdateInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventory?: Prisma.InventoryStockUncheckedUpdateManyWithoutVendorNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutVendorNestedInput
@@ -344,6 +432,9 @@ export type VendorCreateManyInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
 }
 
@@ -356,6 +447,9 @@ export type VendorUpdateManyMutationInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -368,6 +462,9 @@ export type VendorUncheckedUpdateManyInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -380,7 +477,15 @@ export type VendorCountOrderByAggregateInput = {
   googleId?: Prisma.SortOrder
   email?: Prisma.SortOrder
   payoutPhone?: Prisma.SortOrder
+  lat?: Prisma.SortOrder
+  lng?: Prisma.SortOrder
+  isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type VendorAvgOrderByAggregateInput = {
+  lat?: Prisma.SortOrder
+  lng?: Prisma.SortOrder
 }
 
 export type VendorMaxOrderByAggregateInput = {
@@ -392,6 +497,9 @@ export type VendorMaxOrderByAggregateInput = {
   googleId?: Prisma.SortOrder
   email?: Prisma.SortOrder
   payoutPhone?: Prisma.SortOrder
+  lat?: Prisma.SortOrder
+  lng?: Prisma.SortOrder
+  isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -404,7 +512,15 @@ export type VendorMinOrderByAggregateInput = {
   googleId?: Prisma.SortOrder
   email?: Prisma.SortOrder
   payoutPhone?: Prisma.SortOrder
+  lat?: Prisma.SortOrder
+  lng?: Prisma.SortOrder
+  isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type VendorSumOrderByAggregateInput = {
+  lat?: Prisma.SortOrder
+  lng?: Prisma.SortOrder
 }
 
 export type VendorScalarRelationFilter = {
@@ -414,6 +530,18 @@ export type VendorScalarRelationFilter = {
 
 export type EnumPermitStatusFieldUpdateOperationsInput = {
   set?: $Enums.PermitStatus
+}
+
+export type NullableFloatFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
 }
 
 export type VendorCreateNestedOneWithoutInventoryInput = {
@@ -453,6 +581,9 @@ export type VendorCreateWithoutInventoryInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
   orders?: Prisma.OrderCreateNestedManyWithoutVendorInput
 }
@@ -466,6 +597,9 @@ export type VendorUncheckedCreateWithoutInventoryInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutVendorInput
 }
@@ -495,6 +629,9 @@ export type VendorUpdateWithoutInventoryInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUpdateManyWithoutVendorNestedInput
 }
@@ -508,6 +645,9 @@ export type VendorUncheckedUpdateWithoutInventoryInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUncheckedUpdateManyWithoutVendorNestedInput
 }
@@ -521,6 +661,9 @@ export type VendorCreateWithoutOrdersInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
   inventory?: Prisma.InventoryStockCreateNestedManyWithoutVendorInput
 }
@@ -534,6 +677,9 @@ export type VendorUncheckedCreateWithoutOrdersInput = {
   googleId?: string | null
   email?: string | null
   payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
   createdAt?: Date | string
   inventory?: Prisma.InventoryStockUncheckedCreateNestedManyWithoutVendorInput
 }
@@ -563,6 +709,9 @@ export type VendorUpdateWithoutOrdersInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventory?: Prisma.InventoryStockUpdateManyWithoutVendorNestedInput
 }
@@ -576,6 +725,9 @@ export type VendorUncheckedUpdateWithoutOrdersInput = {
   googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventory?: Prisma.InventoryStockUncheckedUpdateManyWithoutVendorNestedInput
 }
@@ -629,6 +781,9 @@ export type VendorSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   googleId?: boolean
   email?: boolean
   payoutPhone?: boolean
+  lat?: boolean
+  lng?: boolean
+  isOpen?: boolean
   createdAt?: boolean
   inventory?: boolean | Prisma.Vendor$inventoryArgs<ExtArgs>
   orders?: boolean | Prisma.Vendor$ordersArgs<ExtArgs>
@@ -644,6 +799,9 @@ export type VendorSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   googleId?: boolean
   email?: boolean
   payoutPhone?: boolean
+  lat?: boolean
+  lng?: boolean
+  isOpen?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["vendor"]>
 
@@ -656,6 +814,9 @@ export type VendorSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   googleId?: boolean
   email?: boolean
   payoutPhone?: boolean
+  lat?: boolean
+  lng?: boolean
+  isOpen?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["vendor"]>
 
@@ -668,10 +829,13 @@ export type VendorSelectScalar = {
   googleId?: boolean
   email?: boolean
   payoutPhone?: boolean
+  lat?: boolean
+  lng?: boolean
+  isOpen?: boolean
   createdAt?: boolean
 }
 
-export type VendorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "businessName" | "epraPermitNumber" | "permitStatus" | "permitExpiry" | "googleId" | "email" | "payoutPhone" | "createdAt", ExtArgs["result"]["vendor"]>
+export type VendorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "businessName" | "epraPermitNumber" | "permitStatus" | "permitExpiry" | "googleId" | "email" | "payoutPhone" | "lat" | "lng" | "isOpen" | "createdAt", ExtArgs["result"]["vendor"]>
 export type VendorInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   inventory?: boolean | Prisma.Vendor$inventoryArgs<ExtArgs>
   orders?: boolean | Prisma.Vendor$ordersArgs<ExtArgs>
@@ -695,6 +859,9 @@ export type $VendorPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     googleId: string | null
     email: string | null
     payoutPhone: string | null
+    lat: number | null
+    lng: number | null
+    isOpen: boolean
     createdAt: Date
   }, ExtArgs["result"]["vendor"]>
   composites: {}
@@ -1129,6 +1296,9 @@ export interface VendorFieldRefs {
   readonly googleId: Prisma.FieldRef<"Vendor", 'String'>
   readonly email: Prisma.FieldRef<"Vendor", 'String'>
   readonly payoutPhone: Prisma.FieldRef<"Vendor", 'String'>
+  readonly lat: Prisma.FieldRef<"Vendor", 'Float'>
+  readonly lng: Prisma.FieldRef<"Vendor", 'Float'>
+  readonly isOpen: Prisma.FieldRef<"Vendor", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Vendor", 'DateTime'>
 }
     

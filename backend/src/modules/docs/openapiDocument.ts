@@ -2,8 +2,8 @@ import { z, type ZodType } from "zod";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "../auth/authSchemas";
 import { updateCustomerSchema, createAddressSchema } from "../customers/customersSchema";
 import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
-import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema } from "../riders/ridersSchemas";
-import { createVendorSchema, setInventorySchema } from "../vendors/vendorsSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema } from "../riders/ridersSchemas";
+import { createVendorSchema, setInventorySchema, updateVendorSchema } from "../vendors/vendorsSchemas";
 import { setCylinderPriceSchema } from "../cylinderPrices/cylinderPricesSchema";
 import { darajaCallbackSchema } from "../payments/paymentsSchemas";
 import { updatePayoutSchema } from "../payouts/payoutsSchemas";
@@ -50,7 +50,9 @@ export const operations: Operation[] = [
 
     // ---- Orders ----
     { method: "post", path: "/customers/me/orders", tag: "Orders", summary: "Place an order (the server sets the price)", caller: "customer", body: createOrderSchema,
-        responses: { 201: "The order, status PLACED", 400: "Not your address, no price set, or no stock" } },
+        responses: { 201: "The order, status PLACED, with the nearest open vendor that has it", 400: "Not your address, not_available_here (no open vendor within MATCH_RADIUS_KM has it), or no price set" } },
+    { method: "get", path: "/catalogue", tag: "Orders", summary: "What can be ordered for one saved address (?addressId=)", caller: "customer",
+        responses: { 200: "[{ brand, size, price }] in stock at an open, verified vendor nearby", 400: "addressId missing or not a UUID", 404: "No such address, or not yours" } },
     { method: "get", path: "/customers/me/orders", tag: "Orders", summary: "List own orders, newest first", caller: "customer",
         responses: { 200: "Array of orders" } },
     { method: "get", path: "/orders/:orderId", tag: "Orders", summary: "One own order, with rider and address", caller: "customer",
@@ -71,6 +73,8 @@ export const operations: Operation[] = [
         responses: { 200: "The ASSIGNED, EN_ROUTE or AUDIT_IN_PROGRESS order with customer and address (never the code), or null" } },
     { method: "post", path: "/riders/me/current-order/complete", tag: "Riders", summary: "Type the customer's code: delivered, payouts recorded", caller: "approvedRider", body: completeDeliverySchema,
         responses: { 200: "{ orderId, status: DELIVERED, earnings }", 400: "invalid_code, with attemptsLeft", 409: "no_code_yet: the customer hasn't confirmed the weight", 429: "code_locked: the customer must confirm again for a new code" } },
+    { method: "post", path: "/riders/me/location", tag: "Riders", summary: "Report the rider's position while online", caller: "approvedRider", body: riderLocationSchema,
+        responses: { 204: "Saved (replaces the previous position)", 409: "offline: positions aren't stored while offline" } },
     { method: "patch", path: "/riders/me/push-token", tag: "Riders", summary: "Save the Expo push token", caller: "rider", body: RegisterPushTokenSchema,
         responses: { 204: "Saved" } },
     { method: "patch", path: "/riders/me/availability", tag: "Riders", summary: "Go online or offline", caller: "approvedRider", body: availabilitySchema,
@@ -81,6 +85,8 @@ export const operations: Operation[] = [
     // ---- Vendors, stock and prices ----
     { method: "post", path: "/vendors", tag: "Admin", summary: "Create a vendor (permit PENDING)", caller: "admin", body: createVendorSchema,
         responses: { 201: "The vendor", 400: "invalid_phone (payoutPhone)" } },
+    { method: "patch", path: "/vendors/:vendorId", tag: "Admin", summary: "Set a vendor's location, open/closed, permit status or payout number", caller: "admin", body: updateVendorSchema,
+        responses: { 200: "The vendor", 400: "lat without lng (or the reverse), or invalid_phone", 404: "No such vendor" } },
     { method: "post", path: "/vendors/:vendorId/inventory", tag: "Admin", summary: "Set stock for a brand + size", caller: "admin", body: setInventorySchema,
         responses: { 200: "The stock row" } },
     { method: "get", path: "/vendors/:vendorId/inventory", tag: "Vendors", summary: "Orderable catalogue of one vendor", caller: "public",

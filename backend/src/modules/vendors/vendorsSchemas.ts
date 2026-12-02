@@ -21,3 +21,19 @@ export const setInventorySchema = z.object({
     // half cylinders, no negative stock counts.
     quantity: z.number().int().nonnegative("qunatity must be zero or greater"),
 });
+// PATCH /vendors/:vendorId (admin). Every field optional: send only what
+// changes. lat and lng only together, a half-moved vendor makes no sense.
+export const updateVendorSchema = z
+    .object({
+        lat: z.number().min(-90).max(90).optional(),
+        lng: z.number().min(-180).max(180).optional(),
+        isOpen: z.boolean().optional(),
+        // Normalised in the route, like on create
+        payoutPhone: z.string().optional(),
+        // Set after checking the EPRA permit by hand
+        permitStatus: z.enum(["PENDING", "VERIFIED", "REJECTED", "EXPIRED"]).optional(),
+    })
+    .refine((body) => (body.lat === undefined) === (body.lng === undefined), {
+        message: "lat and lng must be sent together",
+        path: ["lat"],
+    });
