@@ -23,3 +23,9 @@ export const availabilitySchema = z.object({
 export const completeDeliverySchema = z.object({
     code: z.string().regex(/^\d{4}$/, "code must be 4 digits"),
 });
+
+// POST /riders/me/location: where the phone is, in degrees
+export const riderLocationSchema = z.object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+});

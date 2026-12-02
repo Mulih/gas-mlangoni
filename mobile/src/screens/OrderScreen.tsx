@@ -14,13 +14,9 @@ import * as Location from "expo-location";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Order">;
 
-// KNOWN SIMPLIFICATION, not a hidden gap; only one vendor exists in the whole system
-// right now, and no proximity/selection screen exists as i cut it from the MVP
-// hardcoding it accurately reflects current reality rather than pretending
-// a discovery flow exists.
-const VENDOR_ID = "952338ac-4aa8-4a2d-8c7e-19ac4fd6fa51";
-
-interface CatalogItem { brand: string; size: string; quantity: number; price: string }
+// What GET /catalogue returns: brands and sizes an open vendor near the
+// address has in stock. The server picks the vendor when the order is placed.
+interface CatalogItem { brand: string; size: string; price: string }
 interface Address { id: string; estateName: string }
 interface CustomerWithAddresses { id: string; addresses: Address[] }
 
@@ -44,19 +40,15 @@ export function OrderScreen({ navigation }: Props) {
     const [changingAddress, setChangingAddress] = useState(false);
     const [deliveryMode, setDeliveryMode] = useState<"ON_DEMAND" | "SCHEDULED">("ON_DEMAND");
     const [loading, setLoading] = useState(true);
+    const [catalogLoading, setCatalogLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         async function load() {
             try {
-                // Promise.all - catalog and address list dont depend on each other
-                // no reason to fetch them one after another
-                const [catalogData, customerData] = await Promise.all([
-                    api.get<CatalogItem[]>(`/vendors/${VENDOR_ID}/inventory`),
-                    api.get<CustomerWithAddresses>("/customers/me"),
-                ]);
-                setCatalog(catalogData);
+                // The addresses first: what's available depends on where it's going
+                const customerData = await api.get<CustomerWithAddresses>("/customers/me");
                 setAddresses(customerData.addresses);
                 if (customerData.addresses.length > 0) setSelectedAddressId(customerData.addresses[0].id);
                 else setChangingAddress(true);
@@ -69,6 +61,31 @@ export function OrderScreen({ navigation }: Props) {
         load();
     }, []);
 
+    // Every time the delivery address changes, ask what can be delivered there
+    useEffect(() => {
+        if (!selectedAddressId) {
+            setCatalog([]);
+            return;
+        }
+        let active = true;   // false once a newer address is picked, so a slow old answer is ignored
+        setCatalogLoading(true);
+        api.get<CatalogItem[]>(`/catalogue?addressId=${selectedAddressId}`)
+            .then((items) => {
+                if (!active) return;
+                setCatalog(items);
+                // Keep the chosen cylinder only if it's still available at the new address
+                setSelectedItem((current) =>
+                    current && items.some((i) => i.brand === current.brand && i.size === current.size) ? current : null);
+            })
+            .catch((err) => {
+                if (active) setError(err instanceof ApiError ? err.message : "Failed to load cylinders");
+            })
+            .finally(() => {
+                if (active) setCatalogLoading(false);
+            });
+        return () => { active = false; };
+    }, [selectedAddressId]);
+
 
     async function handlePlaceOrder() {
         if (!selectedItem || !selectedAddressId) {
@@ -79,12 +96,16 @@ export function OrderScreen({ navigation }: Props) {
         setError(null);
         try {
             const order = await api.post<{ id: string; totalAmount: string }>("/customers/me/orders", {
-                vendorId: VENDOR_ID, addressId: selectedAddressId,
+                addressId: selectedAddressId,
                 brand: selectedItem.brand, size: selectedItem.size, deliveryMode, orderType,
             });
             navigation.navigate("Payment", { orderId: order.id, totalAmount: order.totalAmount });
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Failed to place order");
+            if (err instanceof ApiError && err.message === "not_available_here") {
+                setError("No vendor near this address has that cylinder right now. Try another size or brand.");
+            } else {
+                setError(err instanceof ApiError ? err.message : "Failed to place order");
+            }
         } finally {
             setSubmitting(false);
         }
@@ -106,8 +127,12 @@ export function OrderScreen({ navigation }: Props) {
                 </Pressable>
             </View>
             <Text style={styles.selectionTitle}>Select Cylinder Size</Text>
-            {catalog.length === 0 ? (
-                <Text style={styles.emptyText}>No cylinders currently available from this vendor.</Text>
+            {catalogLoading ? (
+                <ActivityIndicator color={colors.primary} />
+            ) : !selectedAddressId ? (
+                <Text style={styles.emptyText}>Add a delivery address below to see what's available near you.</Text>
+            ) : catalog.length === 0 ? (
+                <Text style={styles.emptyText}>No cylinders available near this address right now.</Text>
             ) : (
                 catalog.map((item) => {
                     const isSelected = selectedItem?.brand === item.brand && selectedItem?.size === item.size;
@@ -119,7 +144,7 @@ export function OrderScreen({ navigation }: Props) {
                                 </View>
                                 <View style={styles.optionBody}>
                                     <Text style={styles.optionSize}>{item.size} - {item.brand}</Text>
-                                    <Text style={styles.optionDescription}>{SIZE_DESCRIPTIONS[item.size] ?? `${item.quantity} in stock`}</Text>
+                                    <Text style={styles.optionDescription}>{SIZE_DESCRIPTIONS[item.size] ?? "Available near you"}</Text>
                                     <Text style={styles.optionPrice}>Ksh {item.price}</Text>
                                 </View>
                                 <View style={[styles.radio, isSelected && styles.radioSelected]}>

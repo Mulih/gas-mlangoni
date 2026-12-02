@@ -7,7 +7,7 @@ import { verifyOtp, consumeOtp, OtpError } from "../auth/otp";
 import { sendOtpError } from "../auth/otpResponse";
 import { createSession } from "../auth/sessions";
 import { riderProfileSelect } from "./riderProfile";
-import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema } from "./ridersSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema } from "./ridersSchemas";
 import { assertValidTransition } from "../orders/orderStateMachine";
 import { MAX_DELIVERY_CODE_ATTEMPTS, deliveryCodesMatch } from "../orders/deliveryCode";
 import { splitPayout, commissionPercent } from "../payouts/payoutSplit";
@@ -153,6 +153,24 @@ ridersRouter.post(
         res.json({ orderId: order.id, status: "DELIVERED", earnings: split.rider });
     },
 );
+
+// POST /riders/me/location: the rider app reports where the rider is.
+// Only while online (AVAILABLE or ON_DELIVERY): an offline rider's
+// position is never stored, as agreed for privacy.
+ridersRouter.post("/me/location", requireRole("rider"), requireApproved, validate(riderLocationSchema), async (req, res) => {
+    const riderId = req.auth!.sub;
+    const rider = await prisma.rider.findUnique({ where: { id: riderId }, select: { status: true } });
+    if (rider?.status === "OFFLINE") return res.status(409).json({ error: "offline" });
+
+    const { lat, lng } = req.body;
+    // One row per rider: the first report creates it, later ones overwrite it
+    await prisma.riderLocation.upsert({
+        where: { riderId },
+        create: { riderId, lat, lng },
+        update: { lat, lng },
+    });
+    res.sendStatus(204);
+});
 
 // PATCH /riders/me/push-token: save this phone's Expo push token
 ridersRouter.patch("/me/push-token", requireRole("rider"), validate(RegisterPushTokenSchema), async (req, res) => {

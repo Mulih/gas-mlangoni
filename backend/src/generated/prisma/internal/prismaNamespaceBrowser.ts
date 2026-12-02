@@ -62,7 +62,8 @@ export const ModelName = {
   WeightAuditLog: 'WeightAuditLog',
   OtpChallenge: 'OtpChallenge',
   Session: 'Session',
-  Payout: 'Payout'
+  Payout: 'Payout',
+  RiderLocation: 'RiderLocation'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -114,6 +115,9 @@ export const VendorScalarFieldEnum = {
   googleId: 'googleId',
   email: 'email',
   payoutPhone: 'payoutPhone',
+  lat: 'lat',
+  lng: 'lng',
+  isOpen: 'isOpen',
   createdAt: 'createdAt'
 } as const
 
@@ -250,6 +254,16 @@ export const PayoutScalarFieldEnum = {
 } as const
 
 export type PayoutScalarFieldEnum = (typeof PayoutScalarFieldEnum)[keyof typeof PayoutScalarFieldEnum]
+
+
+export const RiderLocationScalarFieldEnum = {
+  riderId: 'riderId',
+  lat: 'lat',
+  lng: 'lng',
+  updatedAt: 'updatedAt'
+} as const
+
+export type RiderLocationScalarFieldEnum = (typeof RiderLocationScalarFieldEnum)[keyof typeof RiderLocationScalarFieldEnum]
 
 
 export const SortOrder = {

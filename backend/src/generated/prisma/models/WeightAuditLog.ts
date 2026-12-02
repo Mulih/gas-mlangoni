@@ -388,10 +388,6 @@ export type WeightAuditLogUncheckedUpdateOneWithoutOrderNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.WeightAuditLogUpdateToOneWithWhereWithoutOrderInput, Prisma.WeightAuditLogUpdateWithoutOrderInput>, Prisma.WeightAuditLogUncheckedUpdateWithoutOrderInput>
 }
 
-export type BoolFieldUpdateOperationsInput = {
-  set?: boolean
-}
-
 export type WeightAuditLogCreateWithoutOrderInput = {
   id?: string
   measuredWeight: number

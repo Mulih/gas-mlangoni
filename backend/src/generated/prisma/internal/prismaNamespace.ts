@@ -408,7 +408,8 @@ export const ModelName = {
   WeightAuditLog: 'WeightAuditLog',
   OtpChallenge: 'OtpChallenge',
   Session: 'Session',
-  Payout: 'Payout'
+  Payout: 'Payout',
+  RiderLocation: 'RiderLocation'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -424,7 +425,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "customer" | "address" | "vendor" | "cylinderPrice" | "inventoryStock" | "rider" | "order" | "payment" | "weightAuditLog" | "otpChallenge" | "session" | "payout"
+    modelProps: "customer" | "address" | "vendor" | "cylinderPrice" | "inventoryStock" | "rider" | "order" | "payment" | "weightAuditLog" | "otpChallenge" | "session" | "payout" | "riderLocation"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1316,6 +1317,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    RiderLocation: {
+      payload: Prisma.$RiderLocationPayload<ExtArgs>
+      fields: Prisma.RiderLocationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.RiderLocationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.RiderLocationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>
+        }
+        findFirst: {
+          args: Prisma.RiderLocationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.RiderLocationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>
+        }
+        findMany: {
+          args: Prisma.RiderLocationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>[]
+        }
+        create: {
+          args: Prisma.RiderLocationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>
+        }
+        createMany: {
+          args: Prisma.RiderLocationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.RiderLocationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>[]
+        }
+        delete: {
+          args: Prisma.RiderLocationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>
+        }
+        update: {
+          args: Prisma.RiderLocationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>
+        }
+        deleteMany: {
+          args: Prisma.RiderLocationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.RiderLocationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.RiderLocationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>[]
+        }
+        upsert: {
+          args: Prisma.RiderLocationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RiderLocationPayload>
+        }
+        aggregate: {
+          args: Prisma.RiderLocationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRiderLocation>
+        }
+        groupBy: {
+          args: Prisma.RiderLocationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RiderLocationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.RiderLocationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RiderLocationCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1388,6 +1463,9 @@ export const VendorScalarFieldEnum = {
   googleId: 'googleId',
   email: 'email',
   payoutPhone: 'payoutPhone',
+  lat: 'lat',
+  lng: 'lng',
+  isOpen: 'isOpen',
   createdAt: 'createdAt'
 } as const
 
@@ -1526,6 +1604,16 @@ export const PayoutScalarFieldEnum = {
 export type PayoutScalarFieldEnum = (typeof PayoutScalarFieldEnum)[keyof typeof PayoutScalarFieldEnum]
 
 
+export const RiderLocationScalarFieldEnum = {
+  riderId: 'riderId',
+  lat: 'lat',
+  lng: 'lng',
+  updatedAt: 'updatedAt'
+} as const
+
+export type RiderLocationScalarFieldEnum = (typeof RiderLocationScalarFieldEnum)[keyof typeof RiderLocationScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1609,6 +1697,13 @@ export type EnumPermitStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pri
  * Reference to a field of type 'PermitStatus[]'
  */
 export type ListEnumPermitStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PermitStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -1721,13 +1816,6 @@ export type EnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pr
  * Reference to a field of type 'PaymentStatus[]'
  */
 export type ListEnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus[]'>
-    
-
-
-/**
- * Reference to a field of type 'Boolean'
- */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -1949,6 +2037,7 @@ export type GlobalOmitConfig = {
   otpChallenge?: Prisma.OtpChallengeOmit
   session?: Prisma.SessionOmit
   payout?: Prisma.PayoutOmit
+  riderLocation?: Prisma.RiderLocationOmit
 }
 
 /* Types for Logging */

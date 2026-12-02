@@ -11,6 +11,7 @@ import { ordersRouter } from "../src/modules/orders/ordersRouter";
 import { paymentsRouter } from "../src/modules/payments/paymentsRouter";
 import { authRouter } from "../src/modules/auth/authRouter";
 import { payoutsRouter } from "../src/modules/payouts/payoutsRouter";
+import { catalogueRouter } from "../src/modules/matching/catalogueRouter";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -25,6 +26,7 @@ const mounts: [string, Router][] = [
     ["/payments", paymentsRouter],
     ["/auth", authRouter],
     ["/payouts", payoutsRouter],
+    ["/catalogue", catalogueRouter],
 ];
 
 // "POST /riders/me" for every route the routers really declare

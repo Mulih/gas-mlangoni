@@ -99,3 +99,8 @@ export type Session = Prisma.SessionModel
  * 
  */
 export type Payout = Prisma.PayoutModel
+/**
+ * Model RiderLocation
+ * 
+ */
+export type RiderLocation = Prisma.RiderLocationModel

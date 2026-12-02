@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { darajaCallbackSchema } from "./paymentsSchemas";
 import { assertValidTransition } from "../orders/orderStateMachine";
 import { dispatchOrder } from "../orders/dispatch";
+import { reserveCylinder } from "../matching/matching";
 
 // What happens when M-Pesa reports a payment result.
 // Called by the real Daraja callback route and by fake payment mode,
@@ -50,6 +51,20 @@ export async function processStkCallback(body: unknown): Promise<void> {
             where: { id: payment.orderId },
             data: { status: "ESCROW_HELD" },
         });
+
+        // The money is in: take the cylinder out of the vendor's stock
+        // now. If someone else's paid order took the last one first, no
+        // rider is sent; the order waits for an admin (another vendor,
+        // or a refund), the same as when no rider is free.
+        if (!(await reserveCylinder(payment.order))) {
+            Sentry.captureMessage(`Order ${payment.orderId} paid but the vendor's stock ran out`, "warning");
+            assertValidTransition("ESCROW_HELD", "DISPATCHING");
+            await prisma.order.update({ where: { id: payment.orderId }, data: { status: "DISPATCHING" } });
+            assertValidTransition("DISPATCHING", "DISPATCH_TIMEOUT");
+            await prisma.order.update({ where: { id: payment.orderId }, data: { status: "DISPATCH_TIMEOUT" } });
+            return;
+        }
+
         await dispatchOrder(payment.orderId);
         return;
     }

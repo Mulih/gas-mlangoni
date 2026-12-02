@@ -10,14 +10,18 @@ vi.mock("../src/lib/prisma", () => ({
 }));
 // Dispatch is tested on its own; here we only care whether it was started
 vi.mock("../src/modules/orders/dispatch", () => ({ dispatchOrder: vi.fn() }));
+// Stock is tested in matching; here: did we reserve, and what if it ran out
+vi.mock("../src/modules/matching/matching", () => ({ reserveCylinder: vi.fn() }));
 
 import { app } from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { dispatchOrder } from "../src/modules/orders/dispatch";
+import { reserveCylinder } from "../src/modules/matching/matching";
 
 const findPayment = vi.mocked(prisma.payment.findUnique);   // typed handles on the fakes
 const updatePayment = vi.mocked(prisma.payment.update);
 const updateOrder = vi.mocked(prisma.order.update);
+const reserve = vi.mocked(reserveCylinder);
 
 beforeEach(() => vi.resetAllMocks());   // every test starts with fakes that return nothing
 
@@ -65,8 +69,9 @@ it("refuses everyone when DARAJA_CALLBACK_SECRET is not set", async () => {
     }
 });
 
-it("with the right secret, marks the payment paid and starts dispatch", async () => {
+it("with the right secret, marks the payment paid, reserves the cylinder and starts dispatch", async () => {
     findPayment.mockResolvedValue({ id: "p-1", orderId: "o-1", status: "PENDING", order: { status: "PLACED" } } as never);
+    reserve.mockResolvedValue(true);
     const res = await request(app).post(GOOD_URL).send(paidCallback);
     expect(res.status).toBe(200);
     expect(updatePayment).toHaveBeenCalledWith({
@@ -74,7 +79,17 @@ it("with the right secret, marks the payment paid and starts dispatch", async ()
         data: { status: "COMPLETED", mpesaReceiptNumber: "SLK4XYZ123" },
     });
     expect(updateOrder).toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "ESCROW_HELD" } });
+    expect(reserve).toHaveBeenCalledWith({ status: "PLACED" });   // the order, with its vendor, brand and size
     expect(dispatchOrder).toHaveBeenCalledWith("o-1");
+});
+
+it("sends no rider, and leaves the order for an admin, when the vendor's stock ran out", async () => {
+    findPayment.mockResolvedValue({ id: "p-1", orderId: "o-1", status: "PENDING", order: { status: "PLACED" } } as never);
+    reserve.mockResolvedValue(false);   // another paid order took the last cylinder
+    const res = await request(app).post(GOOD_URL).send(paidCallback);
+    expect(res.status).toBe(200);
+    expect(dispatchOrder).not.toHaveBeenCalled();
+    expect(updateOrder).toHaveBeenLastCalledWith({ where: { id: "o-1" }, data: { status: "DISPATCH_TIMEOUT" } });
 });
 
 it("with the right secret, still answers 200 to a payload it doesn't recognise", async () => {

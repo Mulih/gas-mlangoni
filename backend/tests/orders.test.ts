@@ -18,6 +18,11 @@ vi.mock("../src/lib/prisma", () => {
 // No real M-Pesa, pricing lookups or dispatch in these tests
 vi.mock("../src/modules/payments/darajaClient", () => ({ initiateStkPush: vi.fn() }));
 vi.mock("../src/modules/orders/dispatch", () => ({ dispatchOrder: vi.fn() }));
+// Matching has its own tests; here it just names the nearest vendor
+vi.mock("../src/modules/matching/matching", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../src/modules/matching/matching")>()),
+    nearestVendorWithStock: vi.fn(),
+}));
 vi.mock("../src/modules/orders/orderPricing", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../src/modules/orders/orderPricing")>()),   // keep the real error class
     resolveOrderPricing: vi.fn(),
@@ -29,6 +34,7 @@ import { signAccessToken } from "../src/modules/auth/tokens";
 import { initiateStkPush } from "../src/modules/payments/darajaClient";
 import { dispatchOrder } from "../src/modules/orders/dispatch";
 import { resolveOrderPricing } from "../src/modules/orders/orderPricing";
+import { nearestVendorWithStock } from "../src/modules/matching/matching";
 
 const findOrder = vi.mocked(prisma.order.findFirst);       // typed handles on the fakes
 const findOrderById = vi.mocked(prisma.order.findUnique);
@@ -40,6 +46,7 @@ const upsertPayment = vi.mocked(prisma.payment.upsert);
 const stkPush = vi.mocked(initiateStkPush);
 const dispatch = vi.mocked(dispatchOrder);
 const pricing = vi.mocked(resolveOrderPricing);
+const nearestVendor = vi.mocked(nearestVendorWithStock);
 const freeRider = vi.mocked(prisma.rider.updateMany);
 const updateOrders = vi.mocked(prisma.order.updateMany);
 const saveWeight = vi.mocked(prisma.weightAuditLog.upsert);
@@ -53,7 +60,7 @@ const adminKey = { "x-admin-key": "test-admin-key" };   // matches setup.ts
 
 const VENDOR = "7f1c2d1e-8a3b-4c5d-9e6f-0a1b2c3d4e5f";
 const ADDRESS = "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e";
-const orderBody = { vendorId: VENDOR, addressId: ADDRESS, brand: "K-Gas", size: "6kg", deliveryMode: "ON_DEMAND", orderType: "REFILL" };
+const orderBody = { addressId: ADDRESS, brand: "K-Gas", size: "6kg", deliveryMode: "ON_DEMAND", orderType: "REFILL" };
 
 // ---- Every customer order route needs a customer token ----
 
@@ -72,15 +79,27 @@ it.each([
 
 // ---- Placing and listing ----
 
-it("places an order for the token's customer", async () => {
-    findAddress.mockResolvedValue({ id: ADDRESS, customerId: "c-1" } as never);
+it("places an order with the nearest vendor that has it, for the token's customer", async () => {
+    findAddress.mockResolvedValue({ id: ADDRESS, customerId: "c-1", gpsLat: -1.29, gpsLng: 36.78 } as never);
+    nearestVendor.mockResolvedValue({ id: VENDOR } as never);
     pricing.mockResolvedValue({ totalAmount: 1000 } as never);
     createOrder.mockResolvedValue({ id: "o-1" } as never);
     const res = await request(app).post("/api/v1/customers/me/orders").set(auth(customerToken)).send(orderBody);
     expect(res.status).toBe(201);
+    // Searched around the delivery address, for exactly this brand + size
+    expect(nearestVendor).toHaveBeenCalledWith({ lat: -1.29, lng: 36.78 }, "K-Gas", "6kg");
     expect(createOrder).toHaveBeenCalledWith({
-        data: expect.objectContaining({ customerId: "c-1", totalAmount: 1200 }),   // 1000 + 200 delivery fee
+        data: expect.objectContaining({ customerId: "c-1", vendorId: VENDOR, totalAmount: 1200 }),   // 1000 + 200 delivery fee
     });
+});
+
+it("refuses an order nobody nearby can deliver", async () => {
+    findAddress.mockResolvedValue({ id: ADDRESS, customerId: "c-1", gpsLat: -1.29, gpsLng: 36.78 } as never);
+    nearestVendor.mockResolvedValue(null);
+    const res = await request(app).post("/api/v1/customers/me/orders").set(auth(customerToken)).send(orderBody);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "not_available_here" });
+    expect(createOrder).not.toHaveBeenCalled();
 });
 
 it("refuses an order to another customer's address", async () => {
@@ -172,6 +191,7 @@ it.each([
     ["P1001", 500, "Internal server error"],
 ] as const)("answers Prisma %s with %i and no database details", async (code, status, error) => {
     findAddress.mockResolvedValue({ id: ADDRESS, customerId: "c-1" } as never);
+    nearestVendor.mockResolvedValue({ id: VENDOR } as never);
     pricing.mockResolvedValue({ totalAmount: 1000 } as never);
     // What Prisma throws, with the internals that must not leak
     createOrder.mockRejectedValue({ code, meta: { target: ["orders_secret_column"] } });
