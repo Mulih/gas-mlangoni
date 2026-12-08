@@ -1,7 +1,7 @@
 import { z, type ZodType } from "zod";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "../auth/authSchemas";
 import { updateCustomerSchema, createAddressSchema } from "../customers/customersSchema";
-import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
+import { assignRiderSchema, createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
 import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema } from "../riders/ridersSchemas";
 import { createVendorSchema, setInventorySchema, updateVendorSchema } from "../vendors/vendorsSchemas";
 import { setCylinderPriceSchema } from "../cylinderPrices/cylinderPricesSchema";
@@ -75,10 +75,16 @@ export const operations: Operation[] = [
         responses: { 200: "{ orderId, status: DELIVERED, earnings }", 400: "invalid_code, with attemptsLeft", 409: "no_code_yet: the customer hasn't confirmed the weight", 429: "code_locked: the customer must confirm again for a new code" } },
     { method: "post", path: "/riders/me/location", tag: "Riders", summary: "Report the rider's position while online", caller: "approvedRider", body: riderLocationSchema,
         responses: { 204: "Saved (replaces the previous position)", 409: "offline: positions aren't stored while offline" } },
+    { method: "get", path: "/riders/me/offer", tag: "Riders", summary: "The job this rider is being offered, or null", caller: "approvedRider",
+        responses: { 200: "{ id, expiresAt, secondsLeft, earnings, order: { id, brand, size, orderType, vendor, address } } or null; no customer details before accepting" } },
+    { method: "post", path: "/riders/me/offers/:offerId/accept", tag: "Riders", summary: "Accept an offer: the order is assigned to this rider", caller: "approvedRider",
+        responses: { 200: "{ orderId }", 409: "offer_gone: expired, already answered, or the order was handled meanwhile" } },
+    { method: "post", path: "/riders/me/offers/:offerId/decline", tag: "Riders", summary: "Decline an offer: the next nearest rider is asked", caller: "approvedRider",
+        responses: { 204: "Declined", 409: "offer_gone" } },
     { method: "patch", path: "/riders/me/push-token", tag: "Riders", summary: "Save the Expo push token", caller: "rider", body: RegisterPushTokenSchema,
         responses: { 204: "Saved" } },
     { method: "patch", path: "/riders/me/availability", tag: "Riders", summary: "Go online or offline", caller: "approvedRider", body: availabilitySchema,
-        responses: { 200: "The rider profile", 409: "on_delivery" } },
+        responses: { 200: "The rider profile", 409: "on_delivery, or offer_pending (answer the offer first)" } },
     { method: "patch", path: "/riders/:riderId/approval", tag: "Admin", summary: "Approve or suspend a rider", caller: "admin", body: approvalSchema,
         responses: { 200: "The rider profile", 404: "No such rider" } },
 
@@ -97,6 +103,8 @@ export const operations: Operation[] = [
     // ---- Admin order tools ----
     { method: "patch", path: "/orders/:orderId/status", tag: "Admin", summary: "Move an order to any state the state machine allows", caller: "admin", body: updateOrderStatusSchema,
         responses: { 200: "The order", 400: "Move not allowed", 404: "No such order" } },
+    { method: "post", path: "/orders/:orderId/assign", tag: "Admin", summary: "Give a DISPATCH_TIMEOUT order to a rider by hand", caller: "admin", body: assignRiderSchema,
+        responses: { 200: "The order, now EN_ROUTE", 400: "Order not in DISPATCH_TIMEOUT, or rider_not_approved", 404: "No such order or rider", 409: "rider_busy: on a job or answering an offer" } },
     { method: "post", path: "/orders/:orderId/debug-dispatch", tag: "Admin", summary: "Run dispatch again by hand", caller: "admin",
         responses: { 200: "{ ok: true }" } },
 

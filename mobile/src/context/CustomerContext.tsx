@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { api, ApiError, setAuthToken, setRefreshHandler } from "../api/client";
 import { getStoredRefreshToken, storeRefreshToken, clearStoredRefreshToken } from "../auth/tokenStorage";
+import { startLive, stopLive } from "../live/liveSocket";
 
 // The customer as the backend returns it. name is null until they answer "What should we call you?".
 export interface Customer {
@@ -89,6 +90,12 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     }
     restore().finally(() => setIsLoading(false));
   }, []);
+
+  // Live updates while someone is signed in; logout closes the channel
+  useEffect(() => {
+    if (customer) startLive();
+    else stopLive();
+  }, [customer]);
 
   async function requestCode(phone: string) {
     const res = await api.post<{ retryAfterSec: number }>("/auth/otp/request", { phone, purpose: "SIGN_IN" });

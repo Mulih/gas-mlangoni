@@ -5,6 +5,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useCustomer } from "../context/CustomerContext";
 import { api, ApiError } from "../api/client";
 import type { Order } from "../utils/orders";
+import { useLiveEvents } from "../live/liveSocket";
 
 // Loads the logged-in customer's orders. Shared by Home and Orders so the logic lives in one place.
 export function useOrders() {
@@ -32,6 +33,12 @@ export function useOrders() {
             reload().finally(() => setLoading(false));  // first load ends the spinner; later loads don't bring it back
         }, [reload])
     );
+
+    // Live: a status changes (rider assigned, delivered...) while the list
+    // is open, or we reconnected and may have missed one
+    useLiveEvents((event) => {
+        if (event.type === "order_updated" || event.type === "connected") void reload();
+    });
 
     async function cancelOrder(orderId: string) {
         setCancellingId(orderId);

@@ -11,6 +11,7 @@ import {
     refreshOnce,
 } from "../api/client";
 import { getStoredRefreshToken, storeRefreshToken, clearStoredRefreshToken } from "./tokenStorage";
+import { startLive, stopLive } from "../live/liveSocket";
 
 // The rider as GET /riders/me returns it
 export interface Rider {
@@ -19,7 +20,7 @@ export interface Rider {
     phone: string;
     email: string | null;
     approvalStatus: "PENDING" | "APPROVED" | "SUSPENDED";
-    status: string;   // OFFLINE / AVAILABLE / ON_DELIVERY
+    status: string;   // OFFLINE / AVAILABLE / OFFERED / ON_DELIVERY
 }
 
 // Which screen the app should show
@@ -175,6 +176,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUnauthorizedHandler(() => void signOut());   // a 401 that a refresh couldn't fix signs the rider out
         refresh();                                      // at launch: restore the saved session
     }, []);                                             // [] = once, when the app starts
+
+    // Live updates only for approved riders; signing out, a suspension
+    // or losing the connection at launch closes the channel
+    useEffect(() => {
+        if (state === "approved") startLive();
+        else stopLive();
+    }, [state]);
 
     return (
         <AuthContext.Provider

@@ -11,6 +11,9 @@ import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilit
 import { assertValidTransition } from "../orders/orderStateMachine";
 import { MAX_DELIVERY_CODE_ATTEMPTS, deliveryCodesMatch } from "../orders/deliveryCode";
 import { splitPayout, commissionPercent } from "../payouts/payoutSplit";
+import { DELIVERY_FEE } from "../orders/orderPricing";
+import { acceptOffer, declineOffer } from "../orders/riderOffers";
+import { notifyOrder } from "../realtime/realtime";
 
 export const ridersRouter = Router();
 
@@ -148,11 +151,55 @@ ridersRouter.post(
             return true;
         });
         if (!delivered) return res.status(409).json({ error: "no_code_yet" });
+        notifyOrder(order.id);   // the customer's screen shows "Delivered"
 
         // The rider app shows what they earned on this job
         res.json({ orderId: order.id, status: "DELIVERED", earnings: split.rider });
     },
 );
+
+// GET /riders/me/offer: the job this rider is being asked to take, or
+// null. The customer's name and phone stay hidden until they accept.
+ridersRouter.get("/me/offer", requireRole("rider"), requireApproved, async (req, res) => {
+    const offer = await prisma.riderOffer.findFirst({
+        where: { riderId: req.auth!.sub, status: "PENDING", expiresAt: { gt: new Date() } },
+        select: {
+            id: true,
+            expiresAt: true,
+            order: {
+                select: {
+                    id: true, brand: true, size: true, orderType: true,
+                    vendor: { select: { businessName: true, lat: true, lng: true } },
+                    address: { select: { estateName: true, gpsLat: true, gpsLng: true } },
+                },
+            },
+        },
+    });
+    if (!offer) return res.json(null);
+
+    // Worked out here rather than from expiresAt on the phone, whose
+    // clock may be off by more than the 30 seconds the rider has
+    const secondsLeft = Math.max(0, Math.ceil((offer.expiresAt.getTime() - Date.now()) / 1000));
+    // What the rider earns: the delivery fee minus the platform's cut,
+    // rounded down, the same sum as their payout
+    const earnings = Math.floor(DELIVERY_FEE * (100 - commissionPercent("RIDER_COMMISSION_PERCENT")) / 100);
+    res.json({ ...offer, secondsLeft, earnings });
+});
+
+// POST /riders/me/offers/:offerId/accept: the rider takes the job.
+// The id in the URL makes sure they accept the offer they actually saw.
+ridersRouter.post<{ offerId: string }>("/me/offers/:offerId/accept", requireRole("rider"), requireApproved, async (req, res) => {
+    const orderId = await acceptOffer(req.auth!.sub, req.params.offerId);
+    if (!orderId) return res.status(409).json({ error: "offer_gone" });
+    res.json({ orderId });   // the app then loads it from /me/current-order
+});
+
+// POST /riders/me/offers/:offerId/decline: the rider says no; the next
+// nearest rider is asked straight away
+ridersRouter.post<{ offerId: string }>("/me/offers/:offerId/decline", requireRole("rider"), requireApproved, async (req, res) => {
+    if (!(await declineOffer(req.auth!.sub, req.params.offerId))) return res.status(409).json({ error: "offer_gone" });
+    res.sendStatus(204);
+});
 
 // POST /riders/me/location: the rider app reports where the rider is.
 // Only while online (AVAILABLE or ON_DELIVERY): an offline rider's
@@ -198,8 +245,8 @@ ridersRouter.patch<{ riderId: string }>(
 );
 
 // PATCH /riders/me/availability: the rider goes online or offline.
-// Only switches between OFFLINE and AVAILABLE; ON_DELIVERY is set
-// by dispatch and cleared when the delivery is confirmed.
+// Only switches between OFFLINE and AVAILABLE; OFFERED and ON_DELIVERY
+// are set by dispatch and cleared by answering the offer or completing.
 ridersRouter.patch(
     "/me/availability",
     requireRole("rider"),
@@ -209,13 +256,15 @@ ridersRouter.patch(
         const status = req.body.available ? "AVAILABLE" : "OFFLINE";
 
         // One conditional update instead of read-then-write, so dispatch
-        // can't assign this rider an order between our check and our change
+        // can't offer this rider an order between our check and our change.
+        // Not while an offer is waiting for an answer or a job is under way.
         const { count } = await prisma.rider.updateMany({
-            where: { id: req.auth!.sub, status: { not: "ON_DELIVERY" } },
+            where: { id: req.auth!.sub, status: { in: ["OFFLINE", "AVAILABLE"] } },
             data: { status },
         });
         if (count === 0) {
-            return res.status(409).json({ error: "on_delivery" });
+            const current = await prisma.rider.findUnique({ where: { id: req.auth!.sub }, select: { status: true } });
+            return res.status(409).json({ error: current?.status === "OFFERED" ? "offer_pending" : "on_delivery" });
         }
 
         const rider = await prisma.rider.findUnique({

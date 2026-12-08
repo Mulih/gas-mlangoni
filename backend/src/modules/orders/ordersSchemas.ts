@@ -33,3 +33,7 @@ export const initiatePaymentSchema = z.object({});
 export const confirmDeliverySchema = z.object({
     measuredWeight: z.number().positive("measuredWeight must be greater than zero"),
 });
+// POST /orders/:orderId/assign (admin): the rider an admin picked by hand
+export const assignRiderSchema = z.object({
+    riderId: z.uuid(),
+});

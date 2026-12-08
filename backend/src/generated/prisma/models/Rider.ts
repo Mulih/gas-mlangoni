@@ -224,6 +224,7 @@ export type RiderWhereInput = {
   pushToken?: Prisma.StringNullableFilter<"Rider"> | string | null
   orders?: Prisma.OrderListRelationFilter
   location?: Prisma.XOR<Prisma.RiderLocationNullableScalarRelationFilter, Prisma.RiderLocationWhereInput> | null
+  offers?: Prisma.RiderOfferListRelationFilter
 }
 
 export type RiderOrderByWithRelationInput = {
@@ -239,6 +240,7 @@ export type RiderOrderByWithRelationInput = {
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   orders?: Prisma.OrderOrderByRelationAggregateInput
   location?: Prisma.RiderLocationOrderByWithRelationInput
+  offers?: Prisma.RiderOfferOrderByRelationAggregateInput
 }
 
 export type RiderWhereUniqueInput = Prisma.AtLeast<{
@@ -257,6 +259,7 @@ export type RiderWhereUniqueInput = Prisma.AtLeast<{
   pushToken?: Prisma.StringNullableFilter<"Rider"> | string | null
   orders?: Prisma.OrderListRelationFilter
   location?: Prisma.XOR<Prisma.RiderLocationNullableScalarRelationFilter, Prisma.RiderLocationWhereInput> | null
+  offers?: Prisma.RiderOfferListRelationFilter
 }, "id" | "phone" | "googleId" | "email">
 
 export type RiderOrderByWithAggregationInput = {
@@ -304,6 +307,7 @@ export type RiderCreateInput = {
   pushToken?: string | null
   orders?: Prisma.OrderCreateNestedManyWithoutRiderInput
   location?: Prisma.RiderLocationCreateNestedOneWithoutRiderInput
+  offers?: Prisma.RiderOfferCreateNestedManyWithoutRiderInput
 }
 
 export type RiderUncheckedCreateInput = {
@@ -319,6 +323,7 @@ export type RiderUncheckedCreateInput = {
   pushToken?: string | null
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRiderInput
   location?: Prisma.RiderLocationUncheckedCreateNestedOneWithoutRiderInput
+  offers?: Prisma.RiderOfferUncheckedCreateNestedManyWithoutRiderInput
 }
 
 export type RiderUpdateInput = {
@@ -334,6 +339,7 @@ export type RiderUpdateInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUpdateManyWithoutRiderNestedInput
   location?: Prisma.RiderLocationUpdateOneWithoutRiderNestedInput
+  offers?: Prisma.RiderOfferUpdateManyWithoutRiderNestedInput
 }
 
 export type RiderUncheckedUpdateInput = {
@@ -349,6 +355,7 @@ export type RiderUncheckedUpdateInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUncheckedUpdateManyWithoutRiderNestedInput
   location?: Prisma.RiderLocationUncheckedUpdateOneWithoutRiderNestedInput
+  offers?: Prisma.RiderOfferUncheckedUpdateManyWithoutRiderNestedInput
 }
 
 export type RiderCreateManyInput = {
@@ -477,6 +484,20 @@ export type RiderUpdateOneRequiredWithoutLocationNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.RiderUpdateToOneWithWhereWithoutLocationInput, Prisma.RiderUpdateWithoutLocationInput>, Prisma.RiderUncheckedUpdateWithoutLocationInput>
 }
 
+export type RiderCreateNestedOneWithoutOffersInput = {
+  create?: Prisma.XOR<Prisma.RiderCreateWithoutOffersInput, Prisma.RiderUncheckedCreateWithoutOffersInput>
+  connectOrCreate?: Prisma.RiderCreateOrConnectWithoutOffersInput
+  connect?: Prisma.RiderWhereUniqueInput
+}
+
+export type RiderUpdateOneRequiredWithoutOffersNestedInput = {
+  create?: Prisma.XOR<Prisma.RiderCreateWithoutOffersInput, Prisma.RiderUncheckedCreateWithoutOffersInput>
+  connectOrCreate?: Prisma.RiderCreateOrConnectWithoutOffersInput
+  upsert?: Prisma.RiderUpsertWithoutOffersInput
+  connect?: Prisma.RiderWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.RiderUpdateToOneWithWhereWithoutOffersInput, Prisma.RiderUpdateWithoutOffersInput>, Prisma.RiderUncheckedUpdateWithoutOffersInput>
+}
+
 export type RiderCreateWithoutOrdersInput = {
   id?: string
   name: string
@@ -489,6 +510,7 @@ export type RiderCreateWithoutOrdersInput = {
   phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
   location?: Prisma.RiderLocationCreateNestedOneWithoutRiderInput
+  offers?: Prisma.RiderOfferCreateNestedManyWithoutRiderInput
 }
 
 export type RiderUncheckedCreateWithoutOrdersInput = {
@@ -503,6 +525,7 @@ export type RiderUncheckedCreateWithoutOrdersInput = {
   phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
   location?: Prisma.RiderLocationUncheckedCreateNestedOneWithoutRiderInput
+  offers?: Prisma.RiderOfferUncheckedCreateNestedManyWithoutRiderInput
 }
 
 export type RiderCreateOrConnectWithoutOrdersInput = {
@@ -533,6 +556,7 @@ export type RiderUpdateWithoutOrdersInput = {
   phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   location?: Prisma.RiderLocationUpdateOneWithoutRiderNestedInput
+  offers?: Prisma.RiderOfferUpdateManyWithoutRiderNestedInput
 }
 
 export type RiderUncheckedUpdateWithoutOrdersInput = {
@@ -547,6 +571,7 @@ export type RiderUncheckedUpdateWithoutOrdersInput = {
   phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   location?: Prisma.RiderLocationUncheckedUpdateOneWithoutRiderNestedInput
+  offers?: Prisma.RiderOfferUncheckedUpdateManyWithoutRiderNestedInput
 }
 
 export type RiderCreateWithoutLocationInput = {
@@ -561,6 +586,7 @@ export type RiderCreateWithoutLocationInput = {
   phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
   orders?: Prisma.OrderCreateNestedManyWithoutRiderInput
+  offers?: Prisma.RiderOfferCreateNestedManyWithoutRiderInput
 }
 
 export type RiderUncheckedCreateWithoutLocationInput = {
@@ -575,6 +601,7 @@ export type RiderUncheckedCreateWithoutLocationInput = {
   phoneVerifiedAt?: Date | string | null
   pushToken?: string | null
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRiderInput
+  offers?: Prisma.RiderOfferUncheckedCreateNestedManyWithoutRiderInput
 }
 
 export type RiderCreateOrConnectWithoutLocationInput = {
@@ -605,6 +632,7 @@ export type RiderUpdateWithoutLocationInput = {
   phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUpdateManyWithoutRiderNestedInput
+  offers?: Prisma.RiderOfferUpdateManyWithoutRiderNestedInput
 }
 
 export type RiderUncheckedUpdateWithoutLocationInput = {
@@ -619,6 +647,83 @@ export type RiderUncheckedUpdateWithoutLocationInput = {
   phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUncheckedUpdateManyWithoutRiderNestedInput
+  offers?: Prisma.RiderOfferUncheckedUpdateManyWithoutRiderNestedInput
+}
+
+export type RiderCreateWithoutOffersInput = {
+  id?: string
+  name: string
+  phone: string
+  status?: $Enums.RiderStatus
+  photoUrl?: string | null
+  googleId?: string | null
+  email?: string | null
+  approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
+  pushToken?: string | null
+  orders?: Prisma.OrderCreateNestedManyWithoutRiderInput
+  location?: Prisma.RiderLocationCreateNestedOneWithoutRiderInput
+}
+
+export type RiderUncheckedCreateWithoutOffersInput = {
+  id?: string
+  name: string
+  phone: string
+  status?: $Enums.RiderStatus
+  photoUrl?: string | null
+  googleId?: string | null
+  email?: string | null
+  approvalStatus?: $Enums.RiderApproval
+  phoneVerifiedAt?: Date | string | null
+  pushToken?: string | null
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRiderInput
+  location?: Prisma.RiderLocationUncheckedCreateNestedOneWithoutRiderInput
+}
+
+export type RiderCreateOrConnectWithoutOffersInput = {
+  where: Prisma.RiderWhereUniqueInput
+  create: Prisma.XOR<Prisma.RiderCreateWithoutOffersInput, Prisma.RiderUncheckedCreateWithoutOffersInput>
+}
+
+export type RiderUpsertWithoutOffersInput = {
+  update: Prisma.XOR<Prisma.RiderUpdateWithoutOffersInput, Prisma.RiderUncheckedUpdateWithoutOffersInput>
+  create: Prisma.XOR<Prisma.RiderCreateWithoutOffersInput, Prisma.RiderUncheckedCreateWithoutOffersInput>
+  where?: Prisma.RiderWhereInput
+}
+
+export type RiderUpdateToOneWithWhereWithoutOffersInput = {
+  where?: Prisma.RiderWhereInput
+  data: Prisma.XOR<Prisma.RiderUpdateWithoutOffersInput, Prisma.RiderUncheckedUpdateWithoutOffersInput>
+}
+
+export type RiderUpdateWithoutOffersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumRiderStatusFieldUpdateOperationsInput | $Enums.RiderStatus
+  photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orders?: Prisma.OrderUpdateManyWithoutRiderNestedInput
+  location?: Prisma.RiderLocationUpdateOneWithoutRiderNestedInput
+}
+
+export type RiderUncheckedUpdateWithoutOffersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumRiderStatusFieldUpdateOperationsInput | $Enums.RiderStatus
+  photoUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvalStatus?: Prisma.EnumRiderApprovalFieldUpdateOperationsInput | $Enums.RiderApproval
+  phoneVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRiderNestedInput
+  location?: Prisma.RiderLocationUncheckedUpdateOneWithoutRiderNestedInput
 }
 
 
@@ -628,10 +733,12 @@ export type RiderUncheckedUpdateWithoutLocationInput = {
 
 export type RiderCountOutputType = {
   orders: number
+  offers: number
 }
 
 export type RiderCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orders?: boolean | RiderCountOutputTypeCountOrdersArgs
+  offers?: boolean | RiderCountOutputTypeCountOffersArgs
 }
 
 /**
@@ -651,6 +758,13 @@ export type RiderCountOutputTypeCountOrdersArgs<ExtArgs extends runtime.Types.Ex
   where?: Prisma.OrderWhereInput
 }
 
+/**
+ * RiderCountOutputType without action
+ */
+export type RiderCountOutputTypeCountOffersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.RiderOfferWhereInput
+}
+
 
 export type RiderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -665,6 +779,7 @@ export type RiderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   pushToken?: boolean
   orders?: boolean | Prisma.Rider$ordersArgs<ExtArgs>
   location?: boolean | Prisma.Rider$locationArgs<ExtArgs>
+  offers?: boolean | Prisma.Rider$offersArgs<ExtArgs>
   _count?: boolean | Prisma.RiderCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["rider"]>
 
@@ -711,6 +826,7 @@ export type RiderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = ru
 export type RiderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orders?: boolean | Prisma.Rider$ordersArgs<ExtArgs>
   location?: boolean | Prisma.Rider$locationArgs<ExtArgs>
+  offers?: boolean | Prisma.Rider$offersArgs<ExtArgs>
   _count?: boolean | Prisma.RiderCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type RiderIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -721,6 +837,7 @@ export type $RiderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   objects: {
     orders: Prisma.$OrderPayload<ExtArgs>[]
     location: Prisma.$RiderLocationPayload<ExtArgs> | null
+    offers: Prisma.$RiderOfferPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1129,6 +1246,7 @@ export interface Prisma__RiderClient<T, Null = never, ExtArgs extends runtime.Ty
   readonly [Symbol.toStringTag]: "PrismaPromise"
   orders<T extends Prisma.Rider$ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Rider$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   location<T extends Prisma.Rider$locationArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Rider$locationArgs<ExtArgs>>): Prisma.Prisma__RiderLocationClient<runtime.Types.Result.GetResult<Prisma.$RiderLocationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  offers<T extends Prisma.Rider$offersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Rider$offersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RiderOfferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1601,6 +1719,30 @@ export type Rider$locationArgs<ExtArgs extends runtime.Types.Extensions.Internal
    */
   include?: Prisma.RiderLocationInclude<ExtArgs> | null
   where?: Prisma.RiderLocationWhereInput
+}
+
+/**
+ * Rider.offers
+ */
+export type Rider$offersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the RiderOffer
+   */
+  select?: Prisma.RiderOfferSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the RiderOffer
+   */
+  omit?: Prisma.RiderOfferOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.RiderOfferInclude<ExtArgs> | null
+  where?: Prisma.RiderOfferWhereInput
+  orderBy?: Prisma.RiderOfferOrderByWithRelationInput | Prisma.RiderOfferOrderByWithRelationInput[]
+  cursor?: Prisma.RiderOfferWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.RiderOfferScalarFieldEnum | Prisma.RiderOfferScalarFieldEnum[]
 }
 
 /**

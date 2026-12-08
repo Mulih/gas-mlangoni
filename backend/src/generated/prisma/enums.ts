@@ -22,6 +22,7 @@ export type PermitStatus = (typeof PermitStatus)[keyof typeof PermitStatus]
 export const RiderStatus = {
   OFFLINE: 'OFFLINE',
   AVAILABLE: 'AVAILABLE',
+  OFFERED: 'OFFERED',
   ON_DELIVERY: 'ON_DELIVERY'
 } as const
 
@@ -113,3 +114,13 @@ export const PayoutStatus = {
 } as const
 
 export type PayoutStatus = (typeof PayoutStatus)[keyof typeof PayoutStatus]
+
+
+export const OfferStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type OfferStatus = (typeof OfferStatus)[keyof typeof OfferStatus]

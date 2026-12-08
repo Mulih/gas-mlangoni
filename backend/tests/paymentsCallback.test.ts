@@ -97,3 +97,25 @@ it("with the right secret, still answers 200 to a payload it doesn't recognise",
     expect(res.status).toBe(200);                             // Daraja retries on anything else
     expect(findPayment).not.toHaveBeenCalled();
 });
+
+// ---- Live messages (the senders are fakes from setup.ts) ----
+
+it("tells the customer's app the order is paid", async () => {
+    const { notifyOrder } = await import("../src/modules/realtime/realtime");
+    findPayment.mockResolvedValue({ id: "p-1", orderId: "o-1", status: "PENDING", order: { status: "PLACED" } } as never);
+    reserve.mockResolvedValue(true);
+    await request(app).post(GOOD_URL).send(paidCallback);
+    expect(notifyOrder).toHaveBeenCalledWith("o-1");
+});
+
+it("when the customer cancels the M-Pesa prompt, marks the payment CANCELLED and tells their app", async () => {
+    const { notifyPaymentFailed } = await import("../src/modules/realtime/realtime");
+    findPayment.mockResolvedValue({ id: "p-1", orderId: "o-1", status: "PENDING", order: { status: "PLACED", customerId: "c-1" } } as never);
+    const cancelled = { Body: { stkCallback: { MerchantRequestID: "m-1", CheckoutRequestID: "ws_CO_1", ResultCode: 1032, ResultDesc: "Request cancelled by user" } } };
+    const res = await request(app).post(GOOD_URL).send(cancelled);
+    expect(res.status).toBe(200);
+    expect(updatePayment).toHaveBeenCalledWith({ where: { id: "p-1" }, data: { status: "CANCELLED" } });
+    expect(updateOrder).not.toHaveBeenCalled();           // the order stays PLACED, so they can pay again
+    expect(notifyPaymentFailed).toHaveBeenCalledWith("c-1", "o-1");
+    expect(dispatchOrder).not.toHaveBeenCalled();
+});

@@ -4,6 +4,7 @@ import { darajaCallbackSchema } from "./paymentsSchemas";
 import { assertValidTransition } from "../orders/orderStateMachine";
 import { dispatchOrder } from "../orders/dispatch";
 import { reserveCylinder } from "../matching/matching";
+import { notifyOrder, notifyPaymentFailed } from "../realtime/realtime";
 
 // What happens when M-Pesa reports a payment result.
 // Called by the real Daraja callback route and by fake payment mode,
@@ -51,6 +52,7 @@ export async function processStkCallback(body: unknown): Promise<void> {
             where: { id: payment.orderId },
             data: { status: "ESCROW_HELD" },
         });
+        notifyOrder(payment.orderId);   // the payment screen shows "confirmed"
 
         // The money is in: take the cylinder out of the vendor's stock
         // now. If someone else's paid order took the last one first, no
@@ -62,6 +64,7 @@ export async function processStkCallback(body: unknown): Promise<void> {
             await prisma.order.update({ where: { id: payment.orderId }, data: { status: "DISPATCHING" } });
             assertValidTransition("DISPATCHING", "DISPATCH_TIMEOUT");
             await prisma.order.update({ where: { id: payment.orderId }, data: { status: "DISPATCH_TIMEOUT" } });
+            notifyOrder(payment.orderId);
             return;
         }
 
@@ -73,4 +76,7 @@ export async function processStkCallback(body: unknown): Promise<void> {
     console.log("Payment not completed. ResultCode:", ResultCode, "ResultDesc:", ResultDesc);
     const status = ResultCode === 1032 ? "CANCELLED" : "FAILED";
     await prisma.payment.update({ where: { id: payment.id }, data: { status } });
+    // The order stays PLACED, so only this message tells the payment
+    // screen to stop waiting and offer "Try again"
+    notifyPaymentFailed(payment.order.customerId, payment.orderId);
 }

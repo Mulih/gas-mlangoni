@@ -15,6 +15,8 @@ export class ApiError extends Error {
 let authToken: string | null = null;
 // called on login, on app restart (restore) and on logout (null)
 export function setAuthToken(token: string | null) { authToken = token; }
+// The token itself, for the live connection (liveSocket.ts), which can't go through request()
+export function getAuthToken(): string | null { return authToken; }
 
 // How to get a new access token when the server says ours has expired.
 // CustomerContext registers this once; it returns the new token, or null if the session is over.
@@ -24,7 +26,7 @@ export function setRefreshHandler(handler: () => Promise<string | null>) { refre
 // "Single flight": if several requests get a 401 at the same moment, they all wait for ONE refresh.
 // Refresh tokens are single-use, so two refreshes racing would look like token theft to the server.
 let refreshing: Promise<string | null> | null = null;
-function refreshOnce(): Promise<string | null> {
+export function refreshOnce(): Promise<string | null> {
     if (!refreshHandler) return Promise.resolve(null);
     refreshing ??= refreshHandler().finally(() => { refreshing = null; });
     return refreshing;
