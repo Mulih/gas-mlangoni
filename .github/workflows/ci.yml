@@ -1,0 +1,66 @@
+name: CI
+
+on:
+    pull_request:
+        branches: [main]
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    backend:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: backend
+        env:
+            # prisma generate needs a URL, never connects. not a real database.
+            DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                node-version: 24
+                cache: npm
+                cache-dependency-path: backend/package-lock.json
+            - run: npm ci
+            - run: npx prisma generate --config prisma7.config.ts
+            # The generated client is committed: fail if it's out of date with the schema
+            - run: git diff --exit-code -- src/generated
+            - run: npx tsc --noEmit
+            - run: npx vitest run
+    mobile:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: mobile
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                node-version: 24
+                cache: npm
+                cache-dependency-path: mobile/package-lock.json
+            - run: npm ci
+            - run: npx tsc --noEmit
+
+    rider:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: rider
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                node-version: 24
+                cache: npm
+                cache-dependency-path: rider/package-lock.json
+            - run: npm ci
+            - run: npx tsc --noEmit
