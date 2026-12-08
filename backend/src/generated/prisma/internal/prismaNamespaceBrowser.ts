@@ -63,7 +63,8 @@ export const ModelName = {
   OtpChallenge: 'OtpChallenge',
   Session: 'Session',
   Payout: 'Payout',
-  RiderLocation: 'RiderLocation'
+  RiderLocation: 'RiderLocation',
+  RiderOffer: 'RiderOffer'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -264,6 +265,19 @@ export const RiderLocationScalarFieldEnum = {
 } as const
 
 export type RiderLocationScalarFieldEnum = (typeof RiderLocationScalarFieldEnum)[keyof typeof RiderLocationScalarFieldEnum]
+
+
+export const RiderOfferScalarFieldEnum = {
+  id: 'id',
+  orderId: 'orderId',
+  riderId: 'riderId',
+  status: 'status',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  respondedAt: 'respondedAt'
+} as const
+
+export type RiderOfferScalarFieldEnum = (typeof RiderOfferScalarFieldEnum)[keyof typeof RiderOfferScalarFieldEnum]
 
 
 export const SortOrder = {

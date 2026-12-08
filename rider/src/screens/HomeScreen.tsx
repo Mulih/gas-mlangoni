@@ -1,14 +1,19 @@
-import { View, Text, Image, Pressable, StyleSheet, ScrollView, Alert, Linking, Platform } from "react-native";
+import { useState } from "react";
+import { View, Text, Image, Pressable, StyleSheet, ScrollView, Alert, Linking, Platform, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";            // keeps the header below the status bar
 import { Ionicons } from "@expo/vector-icons";                            // icons
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs"; // props a tab screen receives
 import type { RiderTabParamList } from "../navigation/types";
-import { useCurrentOrder } from "../hooks/useCurrentOrder";               // the polling hook from earlier
+import { useCurrentOrder } from "../hooks/useCurrentOrder";               // the current job, kept fresh by live updates
 import { useAuth } from "../auth/AuthContext";                                     // gives us the rider's name
 import { getGreeting, firstName } from "../utils/greeting";
 import { formatKsh } from "../utils/format";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { DeliveryCodeForm } from "../components/DeliveryCodeForm";
+import { apiFetch, ApiError } from "../api/client";
+import { useOffer } from "../hooks/useOffer";
+import { useLocationReporter } from "../hooks/useLocationReporter";
+import { OfferCard } from "../components/OfferCard";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
@@ -21,7 +26,13 @@ const STATUS_LABELS: Record<string, string> = { ASSIGNED: "Assigned", EN_ROUTE: 
 
 export function HomeScreen({ navigation }: Props) {
     const { order, offline, reload } = useCurrentOrder();                 // current delivery + connection state
-    const { rider } = useAuth();   
+    const { rider, refresh } = useAuth();
+    // Online means anything but OFFLINE. Only this switch turns a rider
+    // offline, so the status from sign-in is reliable enough for it.
+    const online = !!rider && rider.status !== "OFFLINE";
+    const [switching, setSwitching] = useState(false);
+    const offerState = useOffer(online, reload);
+    const locationDenied = useLocationReporter(online);
     const name = firstName(rider?.name);                                   // "Test Rider" -> "Test"
     const avatarLetter = name.charAt(0).toUpperCase() || "R";       // initial for the avatar, "R" for Rider as a fallback
 
@@ -34,6 +45,28 @@ export function HomeScreen({ navigation }: Props) {
             default: `geo:${gpsLat},${gpsLng}?q=${gpsLat},${gpsLng}`,     // Android opens its default map app
         });
         Linking.openURL(url!).catch(() => Alert.alert("Maps", "Could not open a maps app on this phone.")); // tell the rider if it fails
+    }
+
+    // Go online or offline, then reload the rider so the switch shows
+    // what the server actually saved
+    async function setOnline(value: boolean) {
+        setSwitching(true);
+        try {
+            await apiFetch("/riders/me/availability", { method: "PATCH", body: { available: value } });
+            await refresh();
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 409) {
+                const reason = (err.body as { error?: string } | null)?.error;
+                Alert.alert(
+                    "Can't go offline yet",
+                    reason === "offer_pending" ? "Answer the offer first." : "Finish your current delivery first.",
+                );
+            } else {
+                Alert.alert("No connection", "Couldn't reach the server. Try again.");
+            }
+        } finally {
+            setSwitching(false);
+        }
     }
 
     return (
@@ -65,7 +98,21 @@ export function HomeScreen({ navigation }: Props) {
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                 <Text style={styles.greeting}>{getGreeting(new Date().getHours())},{"\n"}{name}</Text>
-                <Text style={styles.subtitle}>Ready for the next delivery.</Text>
+                <View style={styles.onlineRow}>
+                    <Text style={styles.subtitle}>{online ? "You're online" : "You're offline"}</Text>
+                    <Switch
+                        value={online}
+                        onValueChange={setOnline}
+                        disabled={switching}
+                        trackColor={{ true: colors.success, false: colors.borderLight }}
+                        accessibilityLabel="Online for deliveries"
+                    />
+                </View>
+                {online && locationDenied && (
+                    <Text style={styles.warning}>
+                        Location is off, so you'll be offered jobs after riders nearby. Turn it on in Settings.
+                    </Text>
+                )}
 
                 {order ? (
                     // There is a job: show it on the black card.
@@ -105,6 +152,14 @@ export function HomeScreen({ navigation }: Props) {
                             </>
                         )}
                     </View>
+                ) : offerState.offer ? (
+                    <OfferCard
+                        offer={offerState.offer}
+                        secondsLeft={offerState.secondsLeft}
+                        busy={offerState.busy}
+                        onAccept={offerState.accept}
+                        onDecline={offerState.decline}
+                    />
                 ) : (
                     // No job (or the backend is unreachable): same black card, calm message.
                     <View style={[styles.card, styles.emptyCard]}>
@@ -113,7 +168,9 @@ export function HomeScreen({ navigation }: Props) {
                         <Text style={styles.emptyText}>
                             {offline
                                 ? "Check that the backend is running and your phone is on the same Wi-Fi."
-                                : "New jobs appear here as soon as one is assigned to you."}
+                                : online
+                                    ? "New jobs appear here. You'll have 30 seconds to accept."
+                                    : "Go online to start getting jobs."}
                         </Text>
                     </View>
                 )}
@@ -133,7 +190,9 @@ const styles = StyleSheet.create({
     logo: { width: 220, height: 76 },                                                      // same size as mobile
     content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[10] }, // page padding, room above the tab bar
     greeting: { ...type.title, color: colors.textPrimary },                                // "Good afternoon, Test"
-    subtitle: { ...type.body, color: colors.textSecondary, marginBottom: spacing[6] },     // supporting line
+    subtitle: { ...type.body, color: colors.textSecondary },                               // "You're online"
+    onlineRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing[6] }, // label left, switch right
+    warning: { ...type.body, color: colors.error, marginTop: -spacing[4], marginBottom: spacing[6] }, // location-off hint under the switch
     card: { backgroundColor: colors.black, borderRadius: radius.xl, padding: spacing[6] }, // the black card, like the mobile hero
     cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing[2] }, // title left, pill right
     cardTitle: { ...type.heading, color: colors.white },                                   // "Current delivery"

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, TextInput, Image, Pressable, Linking } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import { api, ApiError } from "../api/client";
+import { useLiveEvents } from "../live/liveSocket";
 import { Card } from "../components/Card";
 import { StatusPill } from "../components/StatusPill";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -36,19 +37,33 @@ export function TrackingScreen({ route }: Props) {
     // While waiting for the rider, the weight form is hidden behind "Get a new code"
     const [showWeightForm, setShowWeightForm] = useState(false);
 
-    useEffect(() => {
-        // Polling, no push mechanism exists yet
-        async function poll() {
-            try {
-                setOrder(await api.get<OrderWithRider>(`/orders/${orderId}`));
-            } catch {
-                // one failed poll is fatal - the next tick tries again.
-            }
+    // Numbers each fetch, so an older answer arriving late can't
+    // overwrite a newer one
+    const latestFetch = useRef(0);
+
+    const fetchOrder = useCallback(async () => {
+        const fetchId = ++latestFetch.current;
+        try {
+            const fresh = await api.get<OrderWithRider>(`/orders/${orderId}`);
+            if (fetchId === latestFetch.current) setOrder(fresh);
+        } catch {
+            // No connection: the next live event (or reconnect) fetches again
         }
-        poll();
-        const interval = setInterval(poll, 4000);
-        return () => clearInterval(interval);
     }, [orderId]);
+
+    // Once when the screen opens, then only when the server says this
+    // order changed (live updates), or after a reconnect to catch up
+    useEffect(() => {
+        void fetchOrder();
+        return () => {
+            latestFetch.current++;   // drop answers still on the way
+        };
+    }, [fetchOrder]);
+
+    useLiveEvents((event) => {
+        if (event.type === "connected") void fetchOrder();
+        if (event.type === "order_updated" && event.orderId === orderId) void fetchOrder();
+    });
 
     async function handleConfirmDelivery() {
         const measuredWeight = Number(weightInput);
@@ -59,7 +74,7 @@ export function TrackingScreen({ route }: Props) {
         setConfirming(true);
         setError(null);
         try {
-            // The answer carries the new code, so it shows without waiting for the next poll
+            // The answer carries the new code, so it shows straight away
             setOrder(await api.patch<OrderWithRider>(`/orders/${orderId}/confirm-delivery`, { measuredWeight }));
             setShowWeightForm(false);
         } catch (err) {

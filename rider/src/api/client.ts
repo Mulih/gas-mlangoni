@@ -23,6 +23,11 @@ export function setAuthToken(token: string | null) {
     authToken = token;
 }
 
+// The token itself, for the live connection (liveSocket.ts), which can't go through apiFetch
+export function getAuthToken(): string | null {
+    return authToken;
+}
+
 // True once a token is in memory; false right after launch, before the first refresh
 export function hasAuthToken(): boolean {
     return authToken !== null;

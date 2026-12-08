@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { requireAdmin } from "../../middleware/roleAuth";
 import { assertValidTransition } from "../orders/orderStateMachine";
+import { notifyOrder } from "../realtime/realtime";
 import { listPayoutsQuery, updatePayoutSchema } from "./payoutsSchemas";
 
 // Until Safaricom approves B2C, payouts are paid by hand from the M-Pesa
@@ -72,4 +73,5 @@ async function completeOrderIfPaid(orderId: string) {
 
     assertValidTransition("PAYOUT_RELEASED", "COMPLETED");
     await prisma.order.update({ where: { id: orderId }, data: { status: "COMPLETED" } });
+    notifyOrder(orderId);
 }

@@ -7,8 +7,9 @@ vi.mock("../src/lib/prisma", () => {
     const order = { findFirst: vi.fn(), updateMany: vi.fn() };
     const payout = { createMany: vi.fn() };
     const riderLocation = { upsert: vi.fn() };
+    const riderOffer = { findFirst: vi.fn() };
     return {
-        prisma: { rider, order, payout, riderLocation, $transaction: async (fn: any) => fn({ rider, order, payout }) },
+        prisma: { rider, order, payout, riderLocation, riderOffer, $transaction: async (fn: any) => fn({ rider, order, payout }) },
     };
 });
 
@@ -23,11 +24,15 @@ vi.mock("../src/modules/auth/sessions", async (importOriginal) => ({
     createSession: vi.fn(),
 }));
 
+// Accepting and declining have their own tests (riderOffers.test.ts)
+vi.mock("../src/modules/orders/riderOffers", () => ({ acceptOffer: vi.fn(), declineOffer: vi.fn() }));
+
 import { app } from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken, signSignupToken } from "../src/modules/auth/tokens";
 import { verifyOtp, consumeOtp, OtpError } from "../src/modules/auth/otp";
 import { createSession } from "../src/modules/auth/sessions";
+import { acceptOffer, declineOffer } from "../src/modules/orders/riderOffers";
 
 const findRider = vi.mocked(prisma.rider.findUnique);   // typed handles on the fakes
 const createRider = vi.mocked(prisma.rider.create);
@@ -37,6 +42,9 @@ const findOrder = vi.mocked(prisma.order.findFirst);
 const updateOrders = vi.mocked(prisma.order.updateMany);
 const createPayouts = vi.mocked(prisma.payout.createMany);
 const saveLocation = vi.mocked(prisma.riderLocation.upsert);
+const findOffer = vi.mocked(prisma.riderOffer.findFirst);
+const accept = vi.mocked(acceptOffer);
+const decline = vi.mocked(declineOffer);
 const checkCode = vi.mocked(verifyOtp);
 const useCode = vi.mocked(consumeOtp);
 const openSession = vi.mocked(createSession);
@@ -294,9 +302,9 @@ it("puts an approved rider online", async () => {
     setRiderStatus.mockResolvedValue({ count: 1 });
     const res = await request(app).patch("/api/v1/riders/me/availability").set(auth(riderToken)).send({ available: true });
     expect(res.status).toBe(200);
-    // Only this rider, and never while on a delivery
+    // Only this rider, and never while answering an offer or on a delivery
     expect(setRiderStatus).toHaveBeenCalledWith({
-        where: { id: "r-1", status: { not: "ON_DELIVERY" } },
+        where: { id: "r-1", status: { in: ["OFFLINE", "AVAILABLE"] } },
         data: { status: "AVAILABLE" },
     });
 });
@@ -316,6 +324,65 @@ it("returns 409 on_delivery for a rider in the middle of a delivery", async () =
     const res = await request(app).patch("/api/v1/riders/me/availability").set(auth(riderToken)).send({ available: false });
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: "on_delivery" });
+});
+
+it("returns 409 offer_pending while an offer is waiting for an answer", async () => {
+    findRider
+        .mockResolvedValueOnce(approvedRider as never)                          // requireApproved
+        .mockResolvedValueOnce({ status: "OFFERED" } as never);                 // why the update matched nothing
+    setRiderStatus.mockResolvedValue({ count: 0 });
+    const res = await request(app).patch("/api/v1/riders/me/availability").set(auth(riderToken)).send({ available: false });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "offer_pending" });
+});
+
+// ---- Offers ----
+
+it("shows the rider their open offer with the seconds left and what they'd earn, but no customer details", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    const expiresAt = new Date(Date.now() + 20_000);
+    findOffer.mockResolvedValue({ id: "of-1", expiresAt, order: { id: "o-1", brand: "K-Gas", size: "13kg" } } as never);
+    const res = await request(app).get("/api/v1/riders/me/offer").set(auth(riderToken));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: "of-1", secondsLeft: 20, earnings: 180 });   // 200 minus 10%
+    const query = findOffer.mock.calls[0][0]!;
+    expect(query.where).toEqual({ riderId: "r-1", status: "PENDING", expiresAt: { gt: expect.any(Date) } });
+    expect(JSON.stringify(query.select)).not.toContain("customer");
+});
+
+it("answers null when there's no open offer", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    findOffer.mockResolvedValue(null);
+    const res = await request(app).get("/api/v1/riders/me/offer").set(auth(riderToken));
+    expect(res.status).toBe(200);
+    expect(res.body).toBeNull();
+});
+
+it("accepts an offer for the rider in the token", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    accept.mockResolvedValue("o-1");
+    const res = await request(app).post("/api/v1/riders/me/offers/of-1/accept").set(auth(riderToken));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ orderId: "o-1" });
+    expect(accept).toHaveBeenCalledWith("r-1", "of-1");
+});
+
+it("returns 409 offer_gone when the offer can no longer be accepted or declined", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    accept.mockResolvedValue(null);
+    decline.mockResolvedValue(false);
+    const a = await request(app).post("/api/v1/riders/me/offers/of-1/accept").set(auth(riderToken));
+    const d = await request(app).post("/api/v1/riders/me/offers/of-1/decline").set(auth(riderToken));
+    expect([a.status, d.status]).toEqual([409, 409]);
+    expect(a.body).toEqual({ error: "offer_gone" });
+});
+
+it("declines an offer", async () => {
+    findRider.mockResolvedValue(approvedRider as never);
+    decline.mockResolvedValue(true);
+    const res = await request(app).post("/api/v1/riders/me/offers/of-1/decline").set(auth(riderToken));
+    expect(res.status).toBe(204);
+    expect(decline).toHaveBeenCalledWith("r-1", "of-1");
 });
 
 it("refuses a PENDING rider with 403", async () => {

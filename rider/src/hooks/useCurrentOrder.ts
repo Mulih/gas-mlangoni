@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError } from "../api/client";   // adds the rider's token for us
 import { useAuth } from "../auth/AuthContext";
+import { useLiveEvents } from "../live/liveSocket";
 
 // What GET /riders/me/current-order returns (status is ASSIGNED, EN_ROUTE or
 // AUDIT_IN_PROGRESS, which means the customer has the code ready)
@@ -15,45 +16,52 @@ export interface CurrentOrder {
     address: { estateName: string; gpsLat: number; gpsLng: number };
 }
 
-const POLL_MS = 5000;   // ask every 5 seconds
-
+// The rider's current job. Fetched once on opening, then again only when
+// the server says an order changed (live updates), or when asked (reload).
 export function useCurrentOrder() {
     const { refresh } = useAuth();                                  // used if the rider loses approval mid-shift
     const [order, setOrder] = useState<CurrentOrder | null>(null);
     const [offline, setOffline] = useState(false);
-    const [reloadCount, setReloadCount] = useState(0);
+    // Numbers each fetch, so an older answer arriving late can't
+    // overwrite a newer one
+    const latestFetch = useRef(0);
 
-    // Ask again now instead of waiting for the next tick, e.g. right after
-    // the rider completes a delivery. Changing reloadCount re-runs the effect.
-    const reload = useCallback(() => setReloadCount((n) => n + 1), []);
-
-    useEffect(() => {
-        let active = true;                                          // false after unmount, so no late state updates
-
-        async function fetchCurrentOrder() {
-            try {
-                const data = await apiFetch<CurrentOrder | null>("/riders/me/current-order"); // the id comes from the token
-                if (!active) return;
-                setOrder(data ?? null);
-                setOffline(false);
-            } catch (err) {
-                if (!active) return;
-                if (err instanceof ApiError && err.status === 403) {
-                    refresh();                                      // suspended: re-check, which shows the Waiting screen
-                    return;
-                }
-                if (!(err instanceof ApiError)) setOffline(true);   // no answer at all: show "Can't reach the server"
-                // a 401 already signed the rider out through apiFetch
+    const fetchCurrentOrder = useCallback(async () => {
+        const fetchId = ++latestFetch.current;
+        try {
+            const data = await apiFetch<CurrentOrder | null>("/riders/me/current-order"); // the id comes from the token
+            if (fetchId !== latestFetch.current) return;
+            setOrder(data ?? null);
+            setOffline(false);
+        } catch (err) {
+            if (fetchId !== latestFetch.current) return;
+            if (err instanceof ApiError && err.status === 403) {
+                refresh();                                          // suspended: re-check, which shows the Waiting screen
+                return;
             }
+            if (!(err instanceof ApiError)) setOffline(true);       // no answer at all: show "Can't reach the server"
+            // a 401 already signed the rider out through apiFetch
         }
+    }, [refresh]);
 
-        fetchCurrentOrder();                                        // once now
-        const interval = setInterval(fetchCurrentOrder, POLL_MS);   // then on a timer
+    // Once when the screen opens
+    useEffect(() => {
+        void fetchCurrentOrder();
+        // Bumping the counter on unmount drops answers still on the way
         return () => {
-            active = false;
-            clearInterval(interval);
+            latestFetch.current++;
         };
-    }, [reloadCount]);
+    }, []);
+
+    useLiveEvents((event) => {
+        // A job was assigned, the customer confirmed the weight, an admin
+        // stepped in... or we just (re)connected and may have missed one
+        if (event.type === "order_updated" || event.type === "connected") void fetchCurrentOrder();
+        if (event.type === "disconnected") setOffline(true);
+    });
+
+    // Ask again now, e.g. right after the rider completes a delivery
+    const reload = useCallback(() => void fetchCurrentOrder(), [fetchCurrentOrder]);
 
     return { order, offline, reload };
 }

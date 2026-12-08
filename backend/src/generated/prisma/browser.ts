@@ -82,3 +82,8 @@ export type Payout = Prisma.PayoutModel
  * 
  */
 export type RiderLocation = Prisma.RiderLocationModel
+/**
+ * Model RiderOffer
+ * 
+ */
+export type RiderOffer = Prisma.RiderOfferModel

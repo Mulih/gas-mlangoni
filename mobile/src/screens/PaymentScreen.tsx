@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import { api, ApiError } from "../api/client";
+import { useLiveEvents } from "../live/liveSocket";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
@@ -11,18 +12,26 @@ import { Card } from "../components/Card";
 type Props = NativeStackScreenProps<RootStackParamList, "Payment">;
 type PaymentState = "idle" | "initiating" | "waiting" | "success" | "failed" | "error";
 
+// How long to wait for M-Pesa before offering "Try again"
+const PAYMENT_TIMEOUT_MS = 60 * 1000;
+
 export function PaymentScreen({ route, navigation }: Props) {
     const { orderId, totalAmount } = route.params;
     const [state, setState] = useState<PaymentState>("idle");
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     // a ref, not state - this value never needs to trigger a re-render
-    // itself, it just needs to survive across renders so cleanupp can find it.
-    const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    // itself, it just needs to survive across renders so cleanup can find it.
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    function stopWaiting() {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+    }
 
     useEffect(() => {
-        // if this screen is ever left mid-poll, stop it - otherwise it
-        // keeps firing requests for a screen nobody's looking at.
-        return () => { if (pollRef.current) clearInterval(pollRef.current); };
+        // if this screen is ever left mid-wait, stop the timer - otherwise
+        // it fires for a screen nobody's looking at.
+        return stopWaiting;
     }, []);
 
     async function handlePay() {
@@ -31,44 +40,56 @@ export function PaymentScreen({ route, navigation }: Props) {
         try {
             await api.post(`/orders/${orderId}/pay`, {});
             setState("waiting");
-            startPolling();
+            // Daraja's confirmation arrives seconds to tens of seconds later,
+            // never instantly, and the sandbox sometimes never sends it. One
+            // minute without an answer counts as failed.
+            timeoutRef.current = setTimeout(() => {
+                timeoutRef.current = null;
+                setState("failed");
+            }, PAYMENT_TIMEOUT_MS);
+            // A payment confirmed before this screen started waiting (fake
+            // mode answers at once) sent its message too early: check once
+            void checkOrder();
         } catch (err) {
             setState("error");
             setErrorMessage(err instanceof ApiError ? err.message : "Failed to start payment");
         }
     }
 
-    function startPolling() {
-        let attempts = 0;
-        // Every 3s, up to 20 times (1 minute) - confirmed when I
-        // testing Daraja: confirmation arrives asynchronously,
-        // seconds to tens of seconds later, never instantly
-        pollRef.current = setInterval(async () => {
-            attempts++;
-            try {
-                const order = await api.get<{ status: string }>(`/orders/${orderId}`);
-                // The backend dispatches the moment payment lands, so the order is already
-                // past ESCROW_HELD by the time we poll. Anything after PLACED means paid.
-                const PAID = ["ESCROW_HELD", "DISPATCHING", "ASSIGNED", "EN_ROUTE", "DISPATCH_TIMEOUT"];
-                if (PAID.includes(order.status)) {
-                    clearInterval(pollRef.current!);
-                    setState("success");
-                } else if (order.status === "CANCELLED" || order.status === "REFUNDED") {
-                    clearInterval(pollRef.current!);
-                    setState("failed");
-                }
-                // Any other status: still waiting, expected , keep polling.
-            } catch {
-                // one failed poll isn't fatal - try again next tick.
-            }
-            if (attempts >= 20) {
-                clearInterval(pollRef.current!);
-                // Daraja's sandbox callback delivery is genuinelyy unreliable
-                // a timout here can be real-worl flakiness, not necessarily our bug.
+    // Asks for the order once and settles the screen if the payment landed
+    async function checkOrder() {
+        try {
+            const order = await api.get<{ status: string }>(`/orders/${orderId}`);
+            // The backend dispatches the moment payment lands, so the order is
+            // usually already past ESCROW_HELD. Anything after PLACED means paid.
+            const PAID = ["ESCROW_HELD", "DISPATCHING", "ASSIGNED", "EN_ROUTE", "DISPATCH_TIMEOUT"];
+            if (PAID.includes(order.status)) {
+                stopWaiting();
+                setState("success");
+            } else if (order.status === "CANCELLED" || order.status === "REFUNDED") {
+                stopWaiting();
                 setState("failed");
             }
-        }, 3000);
+            // Still PLACED: keep waiting for the next live message
+        } catch {
+            // No connection: the reconnect fetches again
+        }
     }
+
+    // The server says when the payment lands (order_updated) or fails
+    // (payment_failed); after a reconnect we check in case we missed it
+    useLiveEvents((event) => {
+        if (state !== "waiting") return;
+        if (event.type === "payment_failed" && event.orderId === orderId) {
+            stopWaiting();
+            setState("failed");
+            setErrorMessage("The M-Pesa payment was cancelled or didn't go through. You can try again.");
+            return;
+        }
+        if (event.type === "connected" || (event.type === "order_updated" && event.orderId === orderId)) {
+            void checkOrder();
+        }
+    });
 
     return (
         <View style={styles.container}>

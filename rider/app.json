@@ -36,6 +36,12 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.256152910701-8ctescc9ikste2hdajh7qiqi55s1jdm4"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gas Mlangoni uses your location while you're online to offer you nearby deliveries."
+        }
       ]
     ]
   }

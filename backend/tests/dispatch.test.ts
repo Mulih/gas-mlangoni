@@ -1,56 +1,101 @@
 import { it, expect, vi, beforeEach } from "vitest";
 
-// Fake database: the calls dispatchOrder makes. The transaction runs
-// with the same fakes, as if they were the transaction.
+// Fake database: the calls dispatch makes. The transaction runs with the
+// same fakes, as if they were the transaction.
 vi.mock("../src/lib/prisma", () => {
     const prisma = {
-        order: { update: vi.fn() },
+        order: { update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
         rider: { findMany: vi.fn(), updateMany: vi.fn() },
+        riderOffer: { create: vi.fn() },
         $transaction: async (fn: (tx: unknown) => unknown) => fn(prisma),
     };
     return { prisma };
 });
+vi.mock("../src/modules/notifications/expoPush", () => ({ sendPushNotification: vi.fn() }));
 
 import { prisma } from "../src/lib/prisma";
-import { dispatchOrder } from "../src/modules/orders/dispatch";
+import { dispatchOrder, offerNextRider, RIDER_OFFER_MS } from "../src/modules/orders/dispatch";
+import { sendPushNotification } from "../src/modules/notifications/expoPush";
+import { notifyOrder, notifyOffer } from "../src/modules/realtime/realtime";   // fakes, from setup.ts
 
-const findRiders = vi.mocked(prisma.rider.findMany);     // typed handles on the fakes
-const claimRider = vi.mocked(prisma.rider.updateMany);
+const findOrder = vi.mocked(prisma.order.findUnique);    // typed handles on the fakes
 const updateOrder = vi.mocked(prisma.order.update);
+const timeOut = vi.mocked(prisma.order.updateMany);
+const findRiders = vi.mocked(prisma.rider.findMany);
+const claimRider = vi.mocked(prisma.rider.updateMany);
+const createOffer = vi.mocked(prisma.riderOffer.create);
+const push = vi.mocked(sendPushNotification);
+const liveOrder = vi.mocked(notifyOrder);
+const liveOffer = vi.mocked(notifyOffer);
 
 // The vendor is in Kilimani; positions sent just now unless said otherwise
 const VENDOR = { lat: -1.2921, lng: 36.7856 };
 const now = new Date();
-const rider = (id: string, location: { lat: number; lng: number; updatedAt: Date } | null) => ({ id, location });
+const rider = (id: string, location: { lat: number; lng: number; updatedAt: Date } | null, pushToken: string | null = null) =>
+    ({ id, location, pushToken });
 
 beforeEach(() => {
     vi.resetAllMocks();                                   // fresh fakes for every test
-    updateOrder.mockResolvedValue({ id: "o-1", vendor: VENDOR } as never);
+    findOrder.mockResolvedValue({ status: "DISPATCHING", brand: "K-Gas", size: "13kg", vendor: VENDOR } as never);
+    push.mockResolvedValue(undefined);
+    timeOut.mockResolvedValue({ count: 1 });
 });
 
-it("only considers riders that are AVAILABLE and APPROVED", async () => {
+it("starts dispatch by moving the order to DISPATCHING and offering it", async () => {
     findRiders.mockResolvedValue([]);
     await dispatchOrder("o-1");
-    expect(findRiders).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "AVAILABLE", approvalStatus: "APPROVED" } }));
+    expect(updateOrder).toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "DISPATCHING" } });
+    expect(liveOrder).toHaveBeenCalledWith("o-1");     // the customer sees "Finding Rider"
+    expect(findRiders).toHaveBeenCalled();
 });
 
-it("times out when no approved rider is available", async () => {
+it("only asks AVAILABLE, APPROVED riders who haven't been offered this order", async () => {
     findRiders.mockResolvedValue([]);
-    await dispatchOrder("o-1");
-    expect(updateOrder).toHaveBeenLastCalledWith({ where: { id: "o-1" }, data: { status: "DISPATCH_TIMEOUT" } });
+    await offerNextRider("o-1");
+    expect(findRiders).toHaveBeenCalledWith(expect.objectContaining({
+        where: { status: "AVAILABLE", approvalStatus: "APPROVED", offers: { none: { orderId: "o-1" } } },
+    }));
 });
 
-it("sends the rider nearest to the vendor", async () => {
+it("does nothing once the order has left DISPATCHING", async () => {
+    findOrder.mockResolvedValue({ status: "EN_ROUTE", vendor: VENDOR } as never);
+    await offerNextRider("o-1");
+    expect(findRiders).not.toHaveBeenCalled();
+    expect(timeOut).not.toHaveBeenCalled();
+});
+
+it("times out when nobody is left to ask, without overwriting an admin's change", async () => {
+    findRiders.mockResolvedValue([]);
+    await offerNextRider("o-1");
+    expect(timeOut).toHaveBeenCalledWith({ where: { id: "o-1", status: "DISPATCHING" }, data: { status: "DISPATCH_TIMEOUT" } });
+    expect(liveOrder).toHaveBeenCalledWith("o-1");
+});
+
+it("sends no live message when an admin had already moved the order", async () => {
+    findRiders.mockResolvedValue([]);
+    timeOut.mockResolvedValue({ count: 0 });
+    await offerNextRider("o-1");
+    expect(liveOrder).not.toHaveBeenCalled();
+});
+
+it("offers the order to the rider nearest the vendor, for 30 seconds, and pushes a notification", async () => {
     findRiders.mockResolvedValue([
-        rider("far", { lat: -1.30, lng: 36.90, updatedAt: now }),    // about 12 km away
-        rider("near", { lat: -1.29, lng: 36.79, updatedAt: now }),   // about 0.5 km away
+        rider("far", { lat: -1.30, lng: 36.90, updatedAt: now }),                   // about 12 km away
+        rider("near", { lat: -1.29, lng: 36.79, updatedAt: now }, "ExpoToken"),     // about 0.5 km away
     ] as never);
     claimRider.mockResolvedValue({ count: 1 });
-    await dispatchOrder("o-1");
+    const before = Date.now();
+    await offerNextRider("o-1");
+
     expect(claimRider).toHaveBeenCalledTimes(1);
-    expect(claimRider).toHaveBeenCalledWith({ where: { id: "near", status: "AVAILABLE" }, data: { status: "ON_DELIVERY" } });
-    expect(updateOrder).toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "ASSIGNED", riderId: "near" } });
-    expect(updateOrder).toHaveBeenLastCalledWith({ where: { id: "o-1" }, data: { status: "EN_ROUTE" } });
+    expect(claimRider).toHaveBeenCalledWith({ where: { id: "near", status: "AVAILABLE" }, data: { status: "OFFERED" } });
+    const offer = createOffer.mock.calls[0][0].data;
+    expect(offer).toMatchObject({ orderId: "o-1", riderId: "near" });
+    expect((offer.expiresAt as Date).getTime()).toBeGreaterThanOrEqual(before + RIDER_OFFER_MS);
+    expect(push).toHaveBeenCalledWith("ExpoToken", "New delivery", expect.stringContaining("13kg K-Gas"));
+    expect(liveOffer).toHaveBeenCalledWith("near");                                // an open app shows it at once
+    expect(updateOrder).not.toHaveBeenCalled();                                    // nobody is assigned until they accept
+    expect(timeOut).not.toHaveBeenCalled();
 });
 
 it("puts riders with an old or missing position after those with a fresh one", async () => {
@@ -61,11 +106,11 @@ it("puts riders with an old or missing position after those with a fresh one", a
         rider("fresh", { lat: -1.30, lng: 36.90, updatedAt: now }),
     ] as never);
     claimRider.mockResolvedValue({ count: 1 });
-    await dispatchOrder("o-1");
+    await offerNextRider("o-1");
     expect(claimRider).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "fresh", status: "AVAILABLE" } }));
 });
 
-it("moves on to the next rider when another order claimed the first one a moment ago", async () => {
+it("moves on to the next rider when another order offered the first one a job a moment ago", async () => {
     findRiders.mockResolvedValue([
         rider("near", { lat: -1.29, lng: 36.79, updatedAt: now }),
         rider("far", { lat: -1.30, lng: 36.90, updatedAt: now }),
@@ -73,14 +118,23 @@ it("moves on to the next rider when another order claimed the first one a moment
     claimRider
         .mockResolvedValueOnce({ count: 0 })    // "near" is no longer AVAILABLE
         .mockResolvedValueOnce({ count: 1 });
-    await dispatchOrder("o-1");
-    expect(updateOrder).toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "ASSIGNED", riderId: "far" } });
-    expect(updateOrder).not.toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "ASSIGNED", riderId: "near" } });
+    await offerNextRider("o-1");
+    expect(createOffer).toHaveBeenCalledTimes(1);
+    expect(createOffer.mock.calls[0][0].data).toMatchObject({ riderId: "far" });
 });
 
-it("times out when every free rider was claimed by other orders", async () => {
+it("times out when every free rider was taken by other orders", async () => {
     findRiders.mockResolvedValue([rider("near", { lat: -1.29, lng: 36.79, updatedAt: now })] as never);
     claimRider.mockResolvedValue({ count: 0 });
-    await dispatchOrder("o-1");
-    expect(updateOrder).toHaveBeenLastCalledWith({ where: { id: "o-1" }, data: { status: "DISPATCH_TIMEOUT" } });
+    await offerNextRider("o-1");
+    expect(createOffer).not.toHaveBeenCalled();
+    expect(timeOut).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "DISPATCH_TIMEOUT" } }));
+});
+
+it("still makes the offer when the push notification fails", async () => {
+    findRiders.mockResolvedValue([rider("near", null, "ExpoToken")] as never);
+    claimRider.mockResolvedValue({ count: 1 });
+    push.mockRejectedValue(new Error("network down"));
+    await expect(offerNextRider("o-1")).resolves.toBeUndefined();
+    expect(createOffer).toHaveBeenCalled();
 });

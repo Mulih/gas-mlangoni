@@ -209,12 +209,18 @@ model Rider {
 
   location RiderLocation?
 
+  offers RiderOffer[]
+
   @@map("riders")
 }
 
 enum RiderStatus {
   OFFLINE
   AVAILABLE
+  // An offer is on the rider's screen. Nobody else can offer them a job
+  // until they answer or it expires, which also stops two orders
+  // offering the same rider at once.
+  OFFERED
   ON_DELIVERY
 }
 
@@ -293,6 +299,8 @@ model Order {
   deliveryCodeAttempts Int @default(0) @map("delivery_code_attempts")
 
   payouts Payout[]
+
+  riderOffers RiderOffer[]
 
   @@index([customerId])
   @@index([vendorId])
@@ -514,4 +522,39 @@ model RiderLocation {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("rider_locations")
+}
+
+// One "do you want this job?" sent to one rider. Kept as a row, not a
+// timer in memory, so a server restart loses nothing, the sweep can
+// find expired offers, and there's a record if a rider disputes one.
+model RiderOffer {
+  id String @id @default(uuid())
+
+  orderId String @map("order_id")
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  riderId String @map("rider_id")
+  rider   Rider  @relation(fields: [riderId], references: [id])
+
+  status OfferStatus @default(PENDING)
+
+  // 30 seconds after it was sent; the sweep expires it after that
+  expiresAt DateTime @map("expires_at")
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+  respondedAt DateTime? @map("responded_at")
+
+  // A rider is offered a given order at most once, so a rider who said
+  // no isn't asked again
+  @@unique([orderId, riderId])
+  // The sweep looks for PENDING offers past their expiry
+  @@index([status, expiresAt])
+  @@map("rider_offers")
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
 }

@@ -5,11 +5,12 @@ import { requireRole, requireAdmin } from "../../middleware/roleAuth";
 import { assertValidTransition, InvalidOrderTransitionError } from "./orderStateMachine";
 // import { initiateStkPush } from "../payments/darajaClient";
 import { startStkPush } from "../payments/paymentProvider";
-import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "./ordersSchemas";
+import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema, assignRiderSchema } from "./ordersSchemas";
 import { resolveOrderPricing, OrderPricingError, DELIVERY_FEE, NEW_CYLINDER_SURCHARGE } from "./orderPricing";
 import { newDeliveryCode } from "./deliveryCode";
 import { nearestVendorWithStock } from "../matching/matching";
 import { dispatchOrder } from "./dispatch";
+import { notifyOrder } from "../realtime/realtime";
 
 
 export const ordersRouter = Router();
@@ -116,6 +117,7 @@ ordersRouter.patch<{ orderId: string }>(
             where: { id: orderId },
             data: { status: to },
         });
+        notifyOrder(orderId);
 
         res.status(200).json(updated);
     },
@@ -207,6 +209,46 @@ ordersRouter.post<{ orderId: string }>("/orders/:orderId/debug-dispatch", requir
     res.json({ ok: true });
 });
 
+// POST /orders/:orderId/assign - admin only: nobody accepted the offers,
+// so an admin phones a rider and gives them the job by hand. The rider
+// may be offline (not watching the app); one already on a job or with
+// an offer on screen is refused.
+ordersRouter.post<{ orderId: string }>("/orders/:orderId/assign", requireAdmin, validate(assignRiderSchema), async (req, res) => {
+    const { orderId } = req.params;
+    const { riderId } = req.body;
+
+    const order = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
+    if (!order) return res.status(404).json({ error: "order not found" });
+    if (order.status !== "DISPATCH_TIMEOUT") {
+        return res.status(400).json({ error: `Cannot assign a rider to an order in status ${order.status}` });
+    }
+    const rider = await prisma.rider.findUnique({ where: { id: riderId }, select: { approvalStatus: true } });
+    if (!rider) return res.status(404).json({ error: "rider not found" });
+    if (rider.approvalStatus !== "APPROVED") return res.status(400).json({ error: "rider_not_approved" });
+
+    assertValidTransition("DISPATCH_TIMEOUT", "ASSIGNED");
+    assertValidTransition("ASSIGNED", "EN_ROUTE");
+    // Same claim-in-one-statement as dispatch, for the rider and the
+    // order both: if either changed since we looked, nothing is written
+    const result = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.rider.updateMany({
+            where: { id: riderId, status: { in: ["OFFLINE", "AVAILABLE"] } },
+            data: { status: "ON_DELIVERY" },
+        });
+        if (claimed.count === 0) return "rider_busy" as const;
+        const moved = await tx.order.updateMany({
+            where: { id: orderId, status: "DISPATCH_TIMEOUT" },
+            data: { status: "ASSIGNED", riderId },
+        });
+        if (moved.count === 0) throw new Error(`Order ${orderId} left DISPATCH_TIMEOUT during assignment`);
+        return tx.order.update({ where: { id: orderId }, data: { status: "EN_ROUTE" } });
+    });
+    if (result === "rider_busy") return res.status(409).json({ error: "rider_busy" });
+    // The rider's app shows the job, the customer's shows the rider
+    notifyOrder(orderId);
+    res.json(result);
+});
+
 ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", requireCustomer, async (req, res) => {
     const order = await prisma.order.findFirst({ where: ownOrder(req) });
     if (!order) return res.status(404).json({ error: "order not found" });
@@ -218,7 +260,9 @@ ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", requireCustom
         throw err;
     }
 
-    res.json(await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } }));
+    const cancelled = await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+    notifyOrder(order.id);   // the customer's other screens and phones
+    res.json(cancelled);
 });
 
 // PATCH /orders/:orderId/confirm-delivery - the customer enters the
@@ -268,6 +312,8 @@ ordersRouter.patch<{ orderId: string }>(
             return tx.order.findUnique({ where: { id: order.id }, include: { rider: { select: riderSelect } } });
         });
         if (!updated) return res.status(409).json({ error: "order_changed" });
+        // The rider's app switches to "Enter code"
+        notifyOrder(order.id);
 
         // The code is in the answer: this is the order's own customer
         res.json(updated);
