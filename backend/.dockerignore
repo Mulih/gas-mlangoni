@@ -1,0 +1,9 @@
+# Never send secrets or local installs into the image
+.env
+.env.*
+node_modules
+dist
+tests
+coverage
+docker-compose.yml
+**/*.old
