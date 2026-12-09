@@ -127,8 +127,11 @@ it("closes with 4001 when the token is missing or forged, so the app refreshes i
 });
 
 it("closes with 4001 when the access token runs out", async () => {
-    // Signed like a real access token, but expiring in one second
-    const shortLived = jwt.sign({ sub: "c-7", role: "customer", sid: "s-1" }, process.env.JWT_SECRET!, { expiresIn: 1 });
+    // Signed like a real access token, but short-lived. JWT expiry is in
+    // whole seconds, so "1 s" can mean a few milliseconds if it's signed
+    // late in a second, and the token would be refused before it was ever
+    // registered. 2 s always leaves at least one full second.
+    const shortLived = jwt.sign({ sub: "c-7", role: "customer", sid: "s-1" }, process.env.JWT_SECRET!, { expiresIn: 2 });
     const { closed } = connect(shortLived);
     await registered("customer", "c-7");
     expect(await closed).toBe(CLOSE_UNAUTHORIZED);

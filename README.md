@@ -47,6 +47,30 @@ cd rider && npx expo run:android      # rider app (development build); or npx ex
 
 Restart with `-c` after changing `.env.local`: Expo bakes the value in when it bundles.
 
+## Deploying the backend
+
+The API ships as one Docker image built from `backend/Dockerfile`, so it runs on any host that runs Docker. Today that's Railway, configured by `backend/railway.json`:
+
+- Before each new version starts, Railway runs `npx prisma migrate deploy`. A failed migration stops the deploy and the old version keeps running.
+- Railway checks `GET /health` before switching traffic to the new version.
+- The server reads its port from `PORT`. On shutdown (`SIGTERM`) it finishes requests in progress and closes live connections; the apps reconnect by themselves.
+
+Run only **one** copy of the server: live updates and the offer sweep live in the process until Redis is added.
+
+To try the image locally:
+
+```sh
+cd backend
+docker build -t gasmlangoni-api .
+docker run --rm -p 3000:3000 --env-file .env \
+  -e DATABASE_URL=postgresql://gasmlangoni:localdev@host.docker.internal:5432/gasmlangoni \
+  gasmlangoni-api
+```
+
+Inside the container `localhost` is the container itself, so the database address points at your Mac instead. The image sets `NODE_ENV=production`, so the console SMS sender and fake payments are refused there.
+
+Every variable to set on the host is listed on the *Configuration & Operations* page.
+
 ## Tests
 
 ```sh
@@ -54,6 +78,8 @@ cd backend
 npm test                      # Vitest; the database is mocked
 npx tsc --noEmit              # type check
 ```
+
+GitHub Actions runs these on every pull request, type-checks both apps, and builds the Docker image and applies every migration to an empty Postgres (`.github/workflows/ci.yml`).
 
 ## Working on the code
 
