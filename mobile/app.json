@@ -24,6 +24,12 @@
     "plugins": [
       "expo-font",
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bf266d9f-eb4f-44c9-a435-5d94623a32e9"
+      }
+    },
+    "owner": "gas-mlangoni"
   }
 }

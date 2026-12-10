@@ -91,14 +91,25 @@ vendorMeRouter.patch("/", requireVendor, validate(updateOwnVendorSchema), async 
     res.json(updated);
 });
 
-// GET /vendors/me/inventory: every brand + size the vendor has listed, zeros included
+// GET /vendors/me/inventory: every brand + size customers can buy (it has
+// a price), with how many this shop has (0 when never set), plus any
+// stock the shop listed that has no price (price null: it can't be
+// ordered). So the app can offer every product without typing names.
 vendorMeRouter.get("/inventory", requireVendor, async (req, res) => {
-    const stock = await prisma.inventoryStock.findMany({
-        where: { vendorId: req.auth!.sub },
-        select: { brand: true, size: true, quantity: true },
-        orderBy: [{ brand: "asc" }, { size: "asc" }],
-    });
-    res.json(stock);
+    const [prices, stock] = await Promise.all([
+        prisma.cylinderPrice.findMany({ select: { brand: true, size: true, price: true } }),
+        prisma.inventoryStock.findMany({ where: { vendorId: req.auth!.sub }, select: { brand: true, size: true, quantity: true } }),
+    ]);
+    const key = (row: { brand: string; size: string }) => `${row.brand}|${row.size}`;
+    const quantities = new Map(stock.map((row) => [key(row), row.quantity]));
+    const priced = new Set(prices.map(key));
+
+    const rows = [
+        ...prices.map((p) => ({ brand: p.brand, size: p.size, quantity: quantities.get(key(p)) ?? 0, price: Number(p.price) })),
+        ...stock.filter((row) => !priced.has(key(row))).map((row) => ({ ...row, price: null })),
+    ];
+    rows.sort((a, b) => a.brand.localeCompare(b.brand) || a.size.localeCompare(b.size, undefined, { numeric: true }));
+    res.json(rows);
 });
 
 // POST /vendors/me/inventory: set how many of one brand + size the shop
