@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Gas Mlangoni Vendor",
+    "slug": "vendor",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ke.co.gasmlangoni.vendor"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "ke.co.gasmlangoni.vendor",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.256152910701-8ctescc9ikste2hdajh7qiqi55s1jdm4"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gas Mlangoni uses your location to pin your shop on the map, so nearby customers' orders come to you."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c7580c4d-2d5b-4f7c-a414-7961d64a3af5"
+      }
+    },
+    "owner": "gas-mlangoni"
+  }
+}

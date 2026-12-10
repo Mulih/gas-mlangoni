@@ -5,10 +5,11 @@ import request from "supertest";
 vi.mock("../src/lib/prisma", () => {
     const vendor = { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() };
     const inventoryStock = { findMany: vi.fn(), upsert: vi.fn() };
+    const cylinderPrice = { findMany: vi.fn() };
     const vendorOffer = { findMany: vi.fn() };
     const order = { findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() };
     return {
-        prisma: { vendor, inventoryStock, vendorOffer, order, $transaction: async (fn: (tx: unknown) => unknown) => fn({ vendor }) },
+        prisma: { vendor, inventoryStock, cylinderPrice, vendorOffer, order, $transaction: async (fn: (tx: unknown) => unknown) => fn({ vendor }) },
     };
 });
 
@@ -39,6 +40,7 @@ const createVendor = vi.mocked(prisma.vendor.create);
 const updateVendor = vi.mocked(prisma.vendor.update);
 const listStock = vi.mocked(prisma.inventoryStock.findMany);
 const setStock = vi.mocked(prisma.inventoryStock.upsert);
+const listPrices = vi.mocked(prisma.cylinderPrice.findMany);
 const listOffers = vi.mocked(prisma.vendorOffer.findMany);
 const listOrders = vi.mocked(prisma.order.findMany);
 const findOrder = vi.mocked(prisma.order.findFirst);
@@ -162,11 +164,28 @@ it("closes a shop at any time", async () => {
 
 // ---- Stock ----
 
-it("lists and sets the vendor's own stock", async () => {
-    listStock.mockResolvedValue([{ brand: "K-Gas", size: "13kg", quantity: 0 }] as never);
+it("lists every priced product with the vendor's own stock, plus unpriced stock, by brand then size", async () => {
+    listPrices.mockResolvedValue([
+        { brand: "K-Gas", size: "13kg", price: "3200.00" },
+        { brand: "K-Gas", size: "6kg", price: "1300.00" },
+        { brand: "Total", size: "13kg", price: "3300.00" },
+    ] as never);
+    listStock.mockResolvedValue([
+        { brand: "K-Gas", size: "13kg", quantity: 4 },
+        { brand: "Pro Gas", size: "6kg", quantity: 2 },   // no price: shown, but can't be ordered
+    ] as never);
     const list = await request(app).get("/api/v1/vendors/me/inventory").set(auth(vendorToken));
     expect(list.status).toBe(200);
     expect(listStock).toHaveBeenCalledWith(expect.objectContaining({ where: { vendorId: "v-1" } }));
+    expect(list.body).toEqual([
+        { brand: "K-Gas", size: "6kg", quantity: 0, price: 1300 },    // never set: 0; sizes in number order
+        { brand: "K-Gas", size: "13kg", quantity: 4, price: 3200 },
+        { brand: "Pro Gas", size: "6kg", quantity: 2, price: null },
+        { brand: "Total", size: "13kg", quantity: 0, price: 3300 },
+    ]);
+});
+
+it("sets the vendor's own stock", async () => {
 
     setStock.mockResolvedValue({ brand: "K-Gas", size: "13kg", quantity: 12 } as never);
     const set = await request(app).post("/api/v1/vendors/me/inventory").set(auth(vendorToken)).send({ brand: "K-Gas", size: "13kg", quantity: 12 });
