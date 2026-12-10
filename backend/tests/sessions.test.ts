@@ -70,6 +70,11 @@ it("gives a rider session the rider role", async () => {
     expect(verifyRoleToken(accessToken)).toMatchObject({ sub: "r-1", role: "rider" });
 });
 
+it("gives a vendor session the vendor role", async () => {
+    const { accessToken } = await createSession(db as never, { userType: "VENDOR", userId: "v-1" });
+    expect(verifyRoleToken(accessToken)).toMatchObject({ sub: "v-1", role: "vendor" });
+});
+
 it("rotates: the new refresh token works, in the same family, with a fresh 60 days", async () => {
     const first = await signIn();
     vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));

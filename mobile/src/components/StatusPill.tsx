@@ -7,6 +7,7 @@ import { spacing } from "../theme/spacing";
 const STATUS_COLORS: Record<string, string> = {
     COMPLETED: colors.success, DELIVERED: colors.success, PAYOUT_RELEASED: colors.success,
     CANCELLED: colors.error, REFUNDED: colors.error, AUDIT_FAILED: colors.error, DISPATCH_TIMEOUT: colors.error,
+    NO_VENDOR: colors.error,
 };
 
 export function StatusPill({ label, status }: { label: string, status: string }) {

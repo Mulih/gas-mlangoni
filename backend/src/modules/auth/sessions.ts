@@ -17,7 +17,8 @@ export class SessionError extends Error {
 // a plain fast SHA-256 is enough to make a leaked database useless for signing in
 const hashRefresh = (token: string) => createHash("sha256").update(token).digest("hex");
 
-const roleFor = (userType: UserType) => (userType === "CUSTOMER" ? "customer" : "rider");
+const ROLES = { CUSTOMER: "customer", RIDER: "rider", VENDOR: "vendor" } as const;
+const roleFor = (userType: UserType) => ROLES[userType];
 
 interface SessionUser {
     userType: UserType;

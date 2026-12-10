@@ -23,7 +23,8 @@ interface OrderWithRider {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-    ESCROW_HELD: "Payment Confirmed", DISPATCHING: "Finding Rider", DISPATCH_TIMEOUT: "Delayed - Reassigning",
+    ESCROW_HELD: "Payment Confirmed", AWAITING_VENDOR: "Confirming with Shop", NO_VENDOR: "No Shop Available - Refund Coming",
+    DISPATCHING: "Finding Rider", DISPATCH_TIMEOUT: "Delayed - Reassigning",
     ASSIGNED: "Rider Assigned", EN_ROUTE: "Out for Delivery", AUDIT_IN_PROGRESS: "Give Rider the Code",
     DELIVERED: "Delivered", PAYOUT_RELEASED: "Delivered", COMPLETED: "Completed",
 };

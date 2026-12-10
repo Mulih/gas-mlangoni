@@ -179,8 +179,16 @@ it("lets the admin key change an order's status", async () => {
 it("keeps debug-dispatch behind the admin key", async () => {
     expect((await request(app).post("/api/v1/orders/o-1/debug-dispatch").set(auth(customerToken))).status).toBe(401);
     expect(dispatch).not.toHaveBeenCalled();
+    dispatch.mockResolvedValue(true);
     expect((await request(app).post("/api/v1/orders/o-1/debug-dispatch").set(adminKey)).status).toBe(200);
     expect(dispatch).toHaveBeenCalledWith("o-1");
+});
+
+it("answers 400 when debug-dispatch finds the order isn't in DISPATCH_TIMEOUT", async () => {
+    dispatch.mockResolvedValue(false);
+    const res = await request(app).post("/api/v1/orders/o-1/debug-dispatch").set(adminKey);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "not_dispatch_timeout" });
 });
 
 // ---- Database errors: a short code for the client, details only in the log ----

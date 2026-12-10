@@ -14,6 +14,8 @@ type IconName = keyof typeof Ionicons.glyphMap;
 const STATUS_ICONS: Record<string, IconName> = {
     PLACED: "card",         // waiting for payment
     ESCROW_HELD: "checkmark-circle",     // pament received
+    AWAITING_VENDOR: "storefront",       // a shop is confirming
+    NO_VENDOR: "alert-circle",           // no shop could take it
     DISPATCHING: "search",      // looking for a rider
     DISPATCH_TIMEOUT: "time",   // taking longer than usual
     ASSIGNED: "person",     // a rider is assigned

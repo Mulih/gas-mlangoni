@@ -60,9 +60,9 @@ export function PaymentScreen({ route, navigation }: Props) {
     async function checkOrder() {
         try {
             const order = await api.get<{ status: string }>(`/orders/${orderId}`);
-            // The backend dispatches the moment payment lands, so the order is
+            // The backend asks a shop the moment payment lands, so the order is
             // usually already past ESCROW_HELD. Anything after PLACED means paid.
-            const PAID = ["ESCROW_HELD", "DISPATCHING", "ASSIGNED", "EN_ROUTE", "DISPATCH_TIMEOUT"];
+            const PAID = ["ESCROW_HELD", "AWAITING_VENDOR", "NO_VENDOR", "DISPATCHING", "DISPATCH_TIMEOUT", "ASSIGNED", "EN_ROUTE"];
             if (PAID.includes(order.status)) {
                 stopWaiting();
                 setState("success");

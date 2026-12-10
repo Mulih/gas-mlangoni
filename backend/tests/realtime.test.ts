@@ -12,6 +12,7 @@ vi.unmock("../src/modules/realtime/realtime");
 vi.mock("../src/lib/prisma", () => ({
     prisma: {
         rider: { findUnique: vi.fn() },
+        vendor: { findUnique: vi.fn() },
         order: { findUnique: vi.fn() },
     },
 }));
@@ -19,11 +20,12 @@ vi.mock("../src/lib/prisma", () => ({
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken, signSignupToken } from "../src/modules/auth/tokens";
 import {
-    attachRealtime, sendToUser, notifyOrder, notifyOffer, notifyPaymentFailed, connectionCount,
+    attachRealtime, sendToUser, notifyOrder, notifyOffer, notifyVendorOffer, notifyPaymentFailed, connectionCount,
     LIVE_PATH, CLOSE_UNAUTHORIZED, CLOSE_FORBIDDEN, type LiveEvent,
 } from "../src/modules/realtime/realtime";
 
 const findRider = vi.mocked(prisma.rider.findUnique);   // typed handles on the fakes
+const findVendor = vi.mocked(prisma.vendor.findUnique);
 const findOrder = vi.mocked(prisma.order.findUnique);
 
 let server: Server;
@@ -46,10 +48,12 @@ afterAll(async () => {
 beforeEach(() => {
     vi.resetAllMocks();
     findRider.mockResolvedValue({ approvalStatus: "APPROVED" } as never);
+    findVendor.mockResolvedValue({ permitStatus: "VERIFIED" } as never);
 });
 
 const customerToken = (id = "c-1") => signAccessToken({ sub: id, role: "customer", sid: "s-1" });
 const riderToken = (id = "r-1") => signAccessToken({ sub: id, role: "rider", sid: "s-1" });
+const vendorToken = (id = "v-1") => signAccessToken({ sub: id, role: "vendor", sid: "s-1" });
 
 // Connects like the apps do, and records what arrives
 function connect(token?: string, path = url) {
@@ -62,7 +66,7 @@ function connect(token?: string, path = url) {
 }
 
 // Waits until the server has checked the token and registered the user
-const registered = (role: "customer" | "rider", id: string, count = 1) =>
+const registered = (role: "customer" | "rider" | "vendor", id: string, count = 1) =>
     vi.waitFor(() => expect(connectionCount(role, id)).toBe(count));
 
 it("delivers an event only to the user it's for", async () => {
@@ -78,7 +82,9 @@ it("delivers an event only to the user it's for", async () => {
     mine.ws.close();
     other.ws.close();
     await Promise.all([mine.closed, other.closed]);
-    expect(connectionCount("customer", "c-1")).toBe(0);   // forgotten once closed
+    // Forgotten once closed. The phone side can report "closed" a moment
+    // before the server has run its own clean-up, so wait for it.
+    await registered("customer", "c-1", 0);
 });
 
 it("reaches every phone a user is signed in on", async () => {
@@ -110,6 +116,29 @@ it("tells both the customer and the rider when an order changes", async () => {
     });
     customer.ws.close();
     rider.ws.close();
+});
+
+it("tells the vendor too when their order changes", async () => {
+    findOrder.mockResolvedValue({ customerId: "c-8", riderId: null, vendorId: "v-8" } as never);
+    const shop = connect(vendorToken("v-8"));
+    await registered("vendor", "v-8");
+    notifyOrder("o-8");
+    await vi.waitFor(() => expect(shop.messages).toEqual([{ type: "order_updated", orderId: "o-8" }]));
+    shop.ws.close();
+});
+
+it("tells a vendor when an offer for them opens or closes", async () => {
+    const shop = connect(vendorToken("v-9"));
+    await registered("vendor", "v-9");
+    notifyVendorOffer("v-9");
+    await vi.waitFor(() => expect(shop.messages).toEqual([{ type: "offer_changed" }]));
+    shop.ws.close();
+});
+
+it("closes with 4003 for a vendor whose permit isn't verified", async () => {
+    findVendor.mockResolvedValue({ permitStatus: "PENDING" } as never);
+    expect(await connect(vendorToken("v-2")).closed).toBe(CLOSE_FORBIDDEN);
+    expect(connectionCount("vendor", "v-2")).toBe(0);
 });
 
 it("tells only the customer when their payment failed", async () => {

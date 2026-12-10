@@ -4,8 +4,27 @@ import { validate } from "../../middleware/validate";
 import { requireAdmin } from "../../middleware/roleAuth";
 import { createVendorSchema, setInventorySchema, updateVendorSchema } from "./vendorsSchemas";
 import { normalisePhone } from "../auth/phone";
+import { vendorProfileSelect } from "./vendorProfile";
 
 export const vendorsRouter = Router();
+
+const PERMIT_STATUSES = ["PENDING", "VERIFIED", "REJECTED", "EXPIRED"] as const;
+type PermitFilter = (typeof PERMIT_STATUSES)[number];
+
+// GET /vendors - admin: every vendor, newest first (?permitStatus=PENDING
+// for the ones waiting for their permit to be checked)
+vendorsRouter.get("/", requireAdmin, async (req, res) => {
+    const status = req.query.permitStatus;
+    if (status !== undefined && !PERMIT_STATUSES.includes(status as PermitFilter)) {
+        return res.status(400).json({ error: "unknown permitStatus" });
+    }
+    const vendors = await prisma.vendor.findMany({
+        where: status ? { permitStatus: status as PermitFilter } : {},
+        orderBy: { createdAt: "desc" },
+        select: { ...vendorProfileSelect, createdAt: true },
+    });
+    res.json(vendors);
+});
 
 // Admin only: requireAdmin runs before validate, so a stranger learns nothing about the body shape
 vendorsRouter.post("/", requireAdmin, validate(createVendorSchema), async (req, res) => {
@@ -57,7 +76,7 @@ vendorsRouter.patch<{ vendorId: string }>("/:vendorId", requireAdmin, validate(u
 // POST /vendors/:vendorId/inventory - a vendor reports their current
 // stock for a brand+size. Also an upsert, same reasoning as cylinder
 // prices: restocking updates the existing. row rather than erroring.
-// Admin only until vendors have their own sign-in; then it becomes the vendor's own route.
+// Admin: vendors set their own stock with POST /vendors/me/inventory.
 vendorsRouter.post<{ vendorId: string }>(
     "/:vendorId/inventory",
     requireAdmin,

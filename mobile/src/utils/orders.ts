@@ -12,7 +12,9 @@ export interface Order {
 export const STATUS_LABELS: Record<string, string> = {
     PLACED: "Awaiting payment",
     ESCROW_HELD: "Payment confirmed",
-    DISPTATCHING: "Finding rider",
+    AWAITING_VENDOR: "Confirming with shop",
+    NO_VENDOR: "No shop available",
+    DISPATCHING: "Finding rider",
     DISPATCH_TIMEOUT: "Delayed",
     ASSIGNED: "Rider assigned",
     EN_ROUTE: "Out for delivery",
@@ -28,10 +30,12 @@ export const STATUS_LABELS: Record<string, string> = {
 // One friendly line shown under the status title on an active card
 export const STATUS_MESSAGES: Record<string, string> = {
     PLACED: "Pay to confirm your order",
-    ESCROW_HELD: "Payment received, finding a rider",
-    DISPATCHING: "Finding a rider near you",
+    ESCROW_HELD: "Payment received",
+    AWAITING_VENDOR: "A shop near you is confirming your order",
+    NO_VENDOR: "No shop nearby could take it. We'll refund you.",
+    DISPATCHING: "Shop confirmed, finding a rider",
     DISPATCH_TIMEOUT: "Taking longer than usual",
-    ASSIGNED: "A rider is collecting your gas",
+    ASSIGNED: "A rider is collecting your gas from the shop",
     EN_ROUTE: "Your LPG is on the way!",
     AUDIT_IN_PROGRESS: "Read your code to the rider to finish",
     AUDIT_FAILED: "Our team is reviewing this order",
@@ -42,7 +46,8 @@ export const STAGES = ["Confirmed", "Assigned", "On the way", "Arriving"] as con
 
 // which stepper node is the current one for each active state.
 const STAGE_BY_STATUS: Record<string, number> = {
-    ESCROW_HELD: 0, // paid, waiting for a rider
+    ESCROW_HELD: 0, // paid, waiting for a shop and a rider
+    AWAITING_VENDOR: 0,
     DISPATCHING: 0,
     DISPATCH_TIMEOUT: 0,
     ASSIGNED: 1,       // a rider has accepted

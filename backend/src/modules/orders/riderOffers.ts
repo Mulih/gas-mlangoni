@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/node";
 import { prisma } from "../../lib/prisma";
 import { assertValidTransition } from "./orderStateMachine";
 import { offerNextRider } from "./dispatch";
+import { expireVendorOffers } from "./vendorOffers";
 import { notifyOrder, notifyOffer } from "../realtime/realtime";
 
 // How often the sweep looks for offers nobody answered
@@ -15,7 +16,6 @@ class OfferGone extends Error {}
 // was handled by an admin in the meantime).
 export async function acceptOffer(riderId: string, offerId: string): Promise<string | null> {
     assertValidTransition("DISPATCHING", "ASSIGNED");
-    assertValidTransition("ASSIGNED", "EN_ROUTE");
     let orderId: string | null;
     try {
         orderId = await prisma.$transaction(async (tx) => {
@@ -41,9 +41,8 @@ export async function acceptOffer(riderId: string, offerId: string): Promise<str
             // Either one changed under us: undo the acceptance as well
             if (rider.count === 0 || order.count === 0) throw new OfferGone();
 
-            // Until vendors confirm the handover (vendor app), the rider
-            // heads out straight away, as before
-            await tx.order.update({ where: { id: offer.orderId }, data: { status: "EN_ROUTE" } });
+            // The rider now goes to the vendor; the vendor's "Handed to
+            // rider" moves the order to EN_ROUTE
             return offer.orderId;
         });
     } catch (err) {
@@ -103,15 +102,17 @@ export async function expireOffers(): Promise<number> {
     return expired;
 }
 
-// Runs expireOffers every few seconds for as long as the server is up.
-// The database is the clock, not in-memory timers, so a restart loses
-// nothing: the first sweep after it catches up.
+// Runs expireOffers (riders) and expireVendorOffers every few seconds
+// for as long as the server is up. The database is the clock, not
+// in-memory timers, so a restart loses nothing: the first sweep after it
+// catches up.
 export function startOfferSweep() {
     let running = false;   // a slow sweep isn't overlapped by the next one
     return setInterval(async () => {
         if (running) return;
         running = true;
         try {
+            await expireVendorOffers();
             await expireOffers();
         } catch (err) {
             Sentry.captureException(err);

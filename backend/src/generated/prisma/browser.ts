@@ -87,3 +87,8 @@ export type RiderLocation = Prisma.RiderLocationModel
  * 
  */
 export type RiderOffer = Prisma.RiderOfferModel
+/**
+ * Model VendorOffer
+ * 
+ */
+export type VendorOffer = Prisma.VendorOfferModel

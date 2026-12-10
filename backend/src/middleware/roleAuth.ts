@@ -48,6 +48,18 @@ export async function requireApproved(req: Request, res: Response, next: NextFun
     next();
 }
 
+// Gate: only lets through vendors whose EPRA permit an admin has verified.
+// Use it after requireRole("vendor"). Read on every request, like riders,
+// so a permit marked EXPIRED or REJECTED stops orders at once.
+export async function requireVerifiedVendor(req: Request, res: Response, next: NextFunction) {
+    const vendor = await prisma.vendor.findUnique({ where: { id: req.auth!.sub }, select: { permitStatus: true } });
+    if (!vendor) return res.status(401).json({ error: "Vendor not found" });
+    if (vendor.permitStatus !== "VERIFIED") {
+        return res.status(403).json({ error: "Vendor not verified" });
+    }
+    next();
+}
+
 // Gate: only lets through an admin. Two ways in:
 //      1. the dashboard: "Authorization: Bearer <admin token>" from POST /auth/google with role "admin"
 //      2. scripts and curl: the shared key in the x-admin-key header (to be removed once the dashboard covers everything)

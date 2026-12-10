@@ -410,7 +410,8 @@ export const ModelName = {
   Session: 'Session',
   Payout: 'Payout',
   RiderLocation: 'RiderLocation',
-  RiderOffer: 'RiderOffer'
+  RiderOffer: 'RiderOffer',
+  VendorOffer: 'VendorOffer'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -426,7 +427,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "customer" | "address" | "vendor" | "cylinderPrice" | "inventoryStock" | "rider" | "order" | "payment" | "weightAuditLog" | "otpChallenge" | "session" | "payout" | "riderLocation" | "riderOffer"
+    modelProps: "customer" | "address" | "vendor" | "cylinderPrice" | "inventoryStock" | "rider" | "order" | "payment" | "weightAuditLog" | "otpChallenge" | "session" | "payout" | "riderLocation" | "riderOffer" | "vendorOffer"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1466,6 +1467,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    VendorOffer: {
+      payload: Prisma.$VendorOfferPayload<ExtArgs>
+      fields: Prisma.VendorOfferFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.VendorOfferFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.VendorOfferFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>
+        }
+        findFirst: {
+          args: Prisma.VendorOfferFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.VendorOfferFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>
+        }
+        findMany: {
+          args: Prisma.VendorOfferFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>[]
+        }
+        create: {
+          args: Prisma.VendorOfferCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>
+        }
+        createMany: {
+          args: Prisma.VendorOfferCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.VendorOfferCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>[]
+        }
+        delete: {
+          args: Prisma.VendorOfferDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>
+        }
+        update: {
+          args: Prisma.VendorOfferUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>
+        }
+        deleteMany: {
+          args: Prisma.VendorOfferDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.VendorOfferUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.VendorOfferUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>[]
+        }
+        upsert: {
+          args: Prisma.VendorOfferUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VendorOfferPayload>
+        }
+        aggregate: {
+          args: Prisma.VendorOfferAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateVendorOffer>
+        }
+        groupBy: {
+          args: Prisma.VendorOfferGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.VendorOfferGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.VendorOfferCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.VendorOfferCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1541,7 +1616,8 @@ export const VendorScalarFieldEnum = {
   lat: 'lat',
   lng: 'lng',
   isOpen: 'isOpen',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  pushToken: 'pushToken'
 } as const
 
 export type VendorScalarFieldEnum = (typeof VendorScalarFieldEnum)[keyof typeof VendorScalarFieldEnum]
@@ -1700,6 +1776,19 @@ export const RiderOfferScalarFieldEnum = {
 } as const
 
 export type RiderOfferScalarFieldEnum = (typeof RiderOfferScalarFieldEnum)[keyof typeof RiderOfferScalarFieldEnum]
+
+
+export const VendorOfferScalarFieldEnum = {
+  id: 'id',
+  orderId: 'orderId',
+  vendorId: 'vendorId',
+  status: 'status',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  respondedAt: 'respondedAt'
+} as const
+
+export type VendorOfferScalarFieldEnum = (typeof VendorOfferScalarFieldEnum)[keyof typeof VendorOfferScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -2141,6 +2230,7 @@ export type GlobalOmitConfig = {
   payout?: Prisma.PayoutOmit
   riderLocation?: Prisma.RiderLocationOmit
   riderOffer?: Prisma.RiderOfferOmit
+  vendorOffer?: Prisma.VendorOfferOmit
 }
 
 /* Types for Logging */

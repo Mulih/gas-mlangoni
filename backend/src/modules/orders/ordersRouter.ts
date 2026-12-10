@@ -203,9 +203,12 @@ ordersRouter.get<{ orderId: string}>("/orders/:orderId", requireCustomer, async 
     res.json(order);
 });
 
-// POST /orders/:orderId/debug-dispatch - admin only: re-runs dispatch by hand
+// POST /orders/:orderId/debug-dispatch - admin only: asks riders again
+// for an order nobody took (DISPATCH_TIMEOUT)
 ordersRouter.post<{ orderId: string }>("/orders/:orderId/debug-dispatch", requireAdmin, async (req, res) => {
-    await dispatchOrder(req.params.orderId);
+    if (!(await dispatchOrder(req.params.orderId))) {
+        return res.status(400).json({ error: "not_dispatch_timeout" });
+    }
     res.json({ ok: true });
 });
 
@@ -227,9 +230,10 @@ ordersRouter.post<{ orderId: string }>("/orders/:orderId/assign", requireAdmin, 
     if (rider.approvalStatus !== "APPROVED") return res.status(400).json({ error: "rider_not_approved" });
 
     assertValidTransition("DISPATCH_TIMEOUT", "ASSIGNED");
-    assertValidTransition("ASSIGNED", "EN_ROUTE");
     // Same claim-in-one-statement as dispatch, for the rider and the
-    // order both: if either changed since we looked, nothing is written
+    // order both: if either changed since we looked, nothing is written.
+    // The order stays ASSIGNED: the rider collects from the vendor, and
+    // the vendor's "Handed to rider" sends it on its way.
     const result = await prisma.$transaction(async (tx) => {
         const claimed = await tx.rider.updateMany({
             where: { id: riderId, status: { in: ["OFFLINE", "AVAILABLE"] } },
@@ -241,7 +245,7 @@ ordersRouter.post<{ orderId: string }>("/orders/:orderId/assign", requireAdmin, 
             data: { status: "ASSIGNED", riderId },
         });
         if (moved.count === 0) throw new Error(`Order ${orderId} left DISPATCH_TIMEOUT during assignment`);
-        return tx.order.update({ where: { id: orderId }, data: { status: "EN_ROUTE" } });
+        return tx.order.findUnique({ where: { id: orderId } });
     });
     if (result === "rider_busy") return res.status(409).json({ error: "rider_busy" });
     // The rider's app shows the job, the customer's shows the rider

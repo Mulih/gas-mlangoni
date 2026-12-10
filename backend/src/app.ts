@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/node";
 import { requestId } from "./middleware/requestId";                   // gives every request an id for logs
 import { customersRouter } from "./modules/customers/customersRouter";
 import { vendorsRouter } from "./modules/vendors/vendorsRouter";
+import { vendorMeRouter } from "./modules/vendors/vendorMeRouter";
 import { cylinderPricesRouter } from "./modules/cylinderPrices/cylinderPricesRouter";
 import { ridersRouter } from "./modules/riders/ridersRouter";
 import { ordersRouter } from "./modules/orders/ordersRouter";
@@ -32,6 +33,8 @@ app.use(requestId);        // every route gets an id
 // /health stays at the root for uptime checks.
 const v1 = express.Router();
 v1.use("/customers", customersRouter);
+// Before /vendors, whose /:vendorId routes would otherwise read "me" as an id
+v1.use("/vendors/me", vendorMeRouter);
 v1.use("/vendors", vendorsRouter);
 v1.use("/cylinder-prices", cylinderPricesRouter);
 v1.use("/riders", ridersRouter);
