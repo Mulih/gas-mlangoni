@@ -52,8 +52,8 @@ export function HomeScreen({ navigation }: Props) {
     async function pinAndOpen() {
         setSwitching(true);
         try {
-            const position = await currentPosition();
-            await updateShop({ ...position, isOpen: true });
+            const { lat, lng } = await currentPosition();
+            await updateShop({ lat, lng, isOpen: true });
         } catch (err) {
             Alert.alert("Location", err instanceof ApiError ? "Couldn't reach the server. Try again." : locationErrorMessage(err));
         } finally {
