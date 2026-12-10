@@ -83,7 +83,8 @@ export function ProfileScreen() {
     async function movePin() {
         setMoving(true);
         try {
-            await updateShop(await currentPosition());
+            const { lat, lng } = await currentPosition();
+            await updateShop({ lat, lng });
             Alert.alert("Location updated", "Your shop is pinned where you are now.");
         } catch (err) {
             Alert.alert("Location", err instanceof ApiError ? "Couldn't save. Try again." : locationErrorMessage(err));

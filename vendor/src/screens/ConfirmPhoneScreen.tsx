@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth, type ShopDetails } from "../auth/AuthContext";
 import { authErrorMessage } from "../auth/errors";
 import { OtpInput, OTP_LENGTH } from "../components/OtpInput";
+import { StepHeader } from "../components/StepHeader";
 import { formatPhone } from "../utils/phone";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
@@ -63,14 +64,22 @@ export function ConfirmPhoneScreen({ details, retryAfterSec, onBack }: Props) {
     return (
         <SafeAreaView style={styles.safeArea}>
             <View style={styles.content}>
-                <Text style={styles.title} accessibilityRole="header">Confirm your M-Pesa number</Text>
-                <Text style={styles.body}>
-                    We sent a 6-digit code to{" "}
-                    <Text style={styles.phone}>{formatPhone(details.payoutPhone)}</Text>.{" "}
+                <StepHeader
+                    step={2}
+                    total={2}
+                    title="Confirm your M-Pesa number"
+                    subtitle="Payouts only go to a number we've checked is yours."
+                />
+
+                {/* The number, with a way back to fix a typo */}
+                <View style={styles.numberRow}>
+                    <Text style={styles.body}>
+                        Code sent to <Text style={styles.phone}>{formatPhone(details.payoutPhone)}</Text>
+                    </Text>
                     <Text style={styles.link} accessibilityRole="link" onPress={busy ? undefined : onBack}>
                         Change
                     </Text>
-                </Text>
+                </View>
 
                 <OtpInput value={code} onChange={handleChange} disabled={busy} hasError={!!error} />
 
@@ -92,9 +101,9 @@ export function ConfirmPhoneScreen({ details, retryAfterSec, onBack }: Props) {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.white },
-    content: { flex: 1, padding: spacing[6], paddingTop: spacing[10] },
-    title: { ...type.title, color: colors.textPrimary, marginBottom: spacing[2] },
-    body: { ...type.body, color: colors.textSecondary, marginBottom: spacing[6] },
+    content: { flex: 1, padding: spacing[5], paddingTop: spacing[6] },
+    numberRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing[7], marginBottom: spacing[4] },
+    body: { ...type.body, fontSize: 15, color: colors.textSecondary, flex: 1 },
     phone: { fontFamily: fonts.semiBold, color: colors.textPrimary },
     link: { fontFamily: fonts.bold, color: colors.primaryDark },
     error: { ...type.label, color: colors.error, marginTop: spacing[4] },

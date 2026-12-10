@@ -1,19 +1,34 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../auth/AuthContext";
 import { authErrorMessage, errorCode } from "../auth/errors";
 import { ConfirmPhoneScreen } from "./ConfirmPhoneScreen";
+import { StepHeader } from "../components/StepHeader";
+import { Field } from "../components/Field";
 import { PrimaryButton } from "../components/PrimaryButton";
-import { currentPosition, locationErrorMessage, type Position } from "../utils/location";
+import { currentPosition, locationErrorMessage, type PositionFix } from "../utils/location";
 import { toKenyanPhone } from "../utils/phone";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
-import { type } from "../theme/typography";
+import { shadows } from "../theme/shadows";
+import { fonts, type } from "../theme/typography";
 
-const PHONE_HINT = "Enter a valid Safaricom or Airtel number, like 0712 345 678.";
+const PHONE_HINT = "Enter a valid Safaricom or Airtel number, like 712 345 678.";
+
+type Errors = { name?: string; permit?: string; phone?: string; location?: string };
+
+// A titled white card that groups related fields
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+    return (
+        <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{title}</Text>
+            <View style={styles.card}>{children}</View>
+        </View>
+    );
+}
 
 // Sign-up, step 1: the shop's details and where it is. Step 2
 // (ConfirmPhoneScreen) proves the payout number with an SMS code.
@@ -21,11 +36,10 @@ export function RegisterShopScreen() {
     const { requestPhoneCode, googleName, signOut } = useAuth();
     const [businessName, setBusinessName] = useState(googleName ?? "");   // a starting point; most shops have their own name
     const [permit, setPermit] = useState("");
-    const [phone, setPhone] = useState("+254");                            // pre-filled country code
-    const [position, setPosition] = useState<Position | null>(null);       // null until the shop is pinned
+    const [phone, setPhone] = useState("");                                // the part after +254
+    const [position, setPosition] = useState<PositionFix | null>(null);    // null until the shop is pinned
     const [locating, setLocating] = useState(false);
-    // One message per field, shown under it; formError above the button
-    const [errors, setErrors] = useState<{ name?: string; permit?: string; phone?: string; location?: string }>({});
+    const [errors, setErrors] = useState<Errors>({});
     const [formError, setFormError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     // Set once the SMS has gone out: what the code step needs. null = still on the form.
@@ -48,13 +62,12 @@ export function RegisterShopScreen() {
         const permitNumber = permit.trim();
         const fullPhone = toKenyanPhone(phone);
         // Check every field before sending, so all problems show at once
-        const next = {
+        setErrors({
             name: name ? undefined : "Enter your shop's name",
             permit: permitNumber ? undefined : "Enter your EPRA permit number",
             phone: fullPhone ? undefined : PHONE_HINT,
             location: position ? undefined : "Pin your shop's location first",
-        };
-        setErrors(next);
+        });
         setFormError(null);
         if (!name || !permitNumber || !fullPhone || !position) return;
 
@@ -74,7 +87,13 @@ export function RegisterShopScreen() {
     if (pending && position) {
         return (
             <ConfirmPhoneScreen
-                details={{ businessName: businessName.trim(), epraPermitNumber: permit.trim(), payoutPhone: pending.phone, ...position }}
+                details={{
+                    businessName: businessName.trim(),
+                    epraPermitNumber: permit.trim(),
+                    payoutPhone: pending.phone,
+                    lat: position.lat,
+                    lng: position.lng,
+                }}
                 retryAfterSec={pending.retryAfterSec}
                 onBack={() => setPending(null)}
             />
@@ -83,125 +102,130 @@ export function RegisterShopScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            {/* handled: tapping the button while the keyboard is open still works */}
-            <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-                <Text style={styles.title} accessibilityRole="header">Register your shop</Text>
-                <Text style={styles.body}>
-                    We check your EPRA permit before orders start coming. Payouts go to the M-Pesa number below.
-                </Text>
+            {/* Keeps the focused field above the keyboard on iOS; Android resizes by itself */}
+            <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+                <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                    <StepHeader
+                        step={1}
+                        total={2}
+                        title="Tell us about your shop"
+                        subtitle="We check your EPRA permit before orders start coming. It takes about two minutes."
+                    />
 
-                <Text style={styles.label}>Shop name</Text>
-                <TextInput
-                    value={businessName}
-                    onChangeText={setBusinessName}
-                    style={[styles.input, errors.name && styles.inputError]}
-                    maxLength={80}                       // same limit as the backend
-                    autoCapitalize="words"
-                    accessibilityLabel="Shop name"
-                    editable={!busy}
-                />
-                {errors.name ? <Text style={styles.fieldError}>{errors.name}</Text> : null}
-
-                <Text style={styles.label}>EPRA permit number</Text>
-                <TextInput
-                    value={permit}
-                    onChangeText={setPermit}
-                    style={[styles.input, errors.permit && styles.inputError]}
-                    maxLength={40}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    accessibilityLabel="EPRA permit number"
-                    editable={!busy}
-                />
-                {errors.permit ? <Text style={styles.fieldError}>{errors.permit}</Text> : null}
-
-                <Text style={styles.label}>M-Pesa number for payouts</Text>
-                <TextInput
-                    value={phone}
-                    onChangeText={setPhone}
-                    style={[styles.input, errors.phone && styles.inputError]}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    textContentType="telephoneNumber"
-                    accessibilityLabel="M-Pesa number for payouts"
-                    editable={!busy}
-                />
-                {errors.phone ? (
-                    <Text style={styles.fieldError}>{errors.phone}</Text>
-                ) : (
-                    <Text style={styles.fieldHint}>We'll text a code to confirm it's yours.</Text>
-                )}
-
-                <Text style={styles.label}>Shop location</Text>
-                <Pressable
-                    onPress={pinShop}
-                    disabled={locating || busy}
-                    accessibilityRole="button"
-                    accessibilityLabel={position ? "Location pinned. Pin again" : "Pin my shop's location"}
-                    style={[styles.locationButton, errors.location && styles.inputError]}
-                >
-                    {locating ? (
-                        <ActivityIndicator color={colors.primaryDark} />
-                    ) : (
-                        <Ionicons
-                            name={position ? "checkmark-circle" : "location-outline"}
-                            size={22}
-                            color={position ? colors.success : colors.primaryDark}
+                    <Section title="Shop">
+                        <Field
+                            label="Shop name"
+                            value={businessName}
+                            onChangeText={setBusinessName}
+                            placeholder="e.g. Mama Njeri Gas"
+                            maxLength={80}
+                            autoCapitalize="words"
+                            editable={!busy}
+                            error={errors.name}
+                            hint="Customers and riders see this name."
                         />
-                    )}
-                    <Text style={styles.locationText}>
-                        {locating ? "Finding you…" : position ? "Location pinned. Tap to pin again" : "Pin my shop's location"}
-                    </Text>
-                </Pressable>
-                {errors.location ? (
-                    <Text style={styles.fieldError}>{errors.location}</Text>
-                ) : (
-                    <Text style={styles.fieldHint}>Do this standing inside your shop. Orders go to the nearest shop.</Text>
-                )}
+                        <Field
+                            label="EPRA permit number"
+                            value={permit}
+                            onChangeText={setPermit}
+                            placeholder="As on your LPG retail permit"
+                            maxLength={40}
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            editable={!busy}
+                            error={errors.permit}
+                        />
+                    </Section>
 
-                {formError ? (
-                    <Text style={styles.formError} accessibilityRole="alert">{formError}</Text>
-                ) : null}
+                    <Section title="Payouts">
+                        <Field
+                            label="M-Pesa number"
+                            prefix="+254"
+                            value={phone}
+                            onChangeText={setPhone}
+                            placeholder="712 345 678"
+                            keyboardType="phone-pad"
+                            autoComplete="tel"
+                            textContentType="telephoneNumber"
+                            editable={!busy}
+                            error={errors.phone}
+                            hint="Your earnings are sent here. We'll text a code to confirm it's yours."
+                        />
+                    </Section>
 
-                <View style={styles.button}>
-                    <PrimaryButton title={busy ? "Sending…" : "Send code"} onPress={handleSubmit} disabled={busy || locating} />
-                </View>
+                    <Section title="Location">
+                        <Pressable
+                            onPress={pinShop}
+                            disabled={locating || busy}
+                            accessibilityRole="button"
+                            accessibilityLabel={position ? "Shop location pinned. Pin again" : "Pin my shop's location"}
+                            style={({ pressed }) => [styles.locationRow, pressed && styles.pressed]}
+                        >
+                            <View style={[styles.pin, position ? styles.pinDone : null, errors.location ? styles.pinError : null]}>
+                                {locating ? (
+                                    <ActivityIndicator color={colors.primaryDark} />
+                                ) : (
+                                    <Ionicons
+                                        name={position ? "checkmark" : "location"}
+                                        size={24}
+                                        color={position ? colors.white : colors.primaryDark}
+                                    />
+                                )}
+                            </View>
+                            <View style={styles.locationText}>
+                                <Text style={styles.locationTitle}>
+                                    {locating ? "Finding your shop…" : position ? "Shop location pinned" : "Pin my shop's location"}
+                                </Text>
+                                <Text style={[styles.locationDetail, errors.location ? styles.locationError : null]}>
+                                    {errors.location
+                                        ?? (position
+                                            ? position.accuracyM !== null
+                                                ? `Accurate to about ${Math.round(position.accuracyM)} m. Tap to pin again.`
+                                                : "Tap to pin again."
+                                            : "Do this standing inside your shop. Orders go to the nearest shop.")}
+                                </Text>
+                            </View>
+                            {!locating ? <Ionicons name="chevron-forward" size={18} color={colors.textMuted} /> : null}
+                        </Pressable>
+                    </Section>
 
-                {/* escape hatch if they picked the wrong Google account */}
-                <Pressable onPress={() => void signOut()} accessibilityRole="button" style={styles.link} hitSlop={8}>
-                    <Text style={styles.linkText}>Use a different Google account</Text>
-                </Pressable>
-            </ScrollView>
+                    {formError ? <Text style={styles.formError} accessibilityRole="alert">{formError}</Text> : null}
+
+                    <View style={styles.button}>
+                        <PrimaryButton title={busy ? "Sending code…" : "Continue"} onPress={handleSubmit} disabled={busy || locating} />
+                    </View>
+
+                    {/* escape hatch if they picked the wrong Google account */}
+                    <Pressable onPress={() => void signOut()} accessibilityRole="button" style={styles.link} hitSlop={8}>
+                        <Text style={styles.linkText}>Use a different Google account</Text>
+                    </Pressable>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.white },
-    content: { padding: spacing[6], paddingTop: spacing[10] },
-    title: { ...type.title, color: colors.textPrimary, marginBottom: spacing[2] },
-    body: { ...type.body, color: colors.textSecondary, marginBottom: spacing[2] },
-    label: { ...type.label, color: colors.textPrimary, marginBottom: spacing[2], marginTop: spacing[4] },
-    input: {
-        ...type.body,
-        fontSize: 16,                        // 16+ also stops iOS zooming in on focus
-        minHeight: 48,                       // comfortable tap target
-        borderWidth: 1,
-        borderColor: colors.borderLight,
-        borderRadius: radius.md,
-        paddingHorizontal: spacing[4],
-        color: colors.textPrimary,
-    },
-    inputError: { borderColor: colors.error },
-    locationButton: {
-        flexDirection: "row", alignItems: "center", gap: spacing[3], minHeight: 48,
-        borderWidth: 1, borderColor: colors.borderLight, borderRadius: radius.md, paddingHorizontal: spacing[4],
-    },
-    locationText: { ...type.label, color: colors.textPrimary, flex: 1 },
-    fieldError: { ...type.caption, color: colors.error, marginTop: spacing[1] },
-    fieldHint: { ...type.caption, color: colors.textMuted, marginTop: spacing[1] },
+    safeArea: { flex: 1, backgroundColor: colors.whiteSoft },          // grey page, so the white cards stand out
+    flex: { flex: 1 },
+    content: { padding: spacing[5], paddingTop: spacing[6], paddingBottom: spacing[10] },
+
+    section: { marginTop: spacing[6] },
+    sectionTitle: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2, color: colors.textSecondary, marginBottom: spacing[2], marginLeft: spacing[1], textTransform: "uppercase" },
+    card: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing[4], gap: spacing[5], borderWidth: 1, borderColor: colors.borderLight, ...shadows.sm },
+
+    locationRow: { flexDirection: "row", alignItems: "center", gap: spacing[4], minHeight: 56 },
+    pressed: { opacity: 0.7 },
+    pin: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
+    pinDone: { backgroundColor: colors.success },
+    pinError: { borderWidth: 1, borderColor: colors.error },
+    locationText: { flex: 1, gap: 2 },
+    locationTitle: { ...type.label, fontSize: 15, color: colors.textPrimary },
+    locationDetail: { ...type.body, color: colors.textSecondary },
+    locationError: { color: colors.error },
+
     formError: { ...type.label, color: colors.error, marginTop: spacing[5] },
-    button: { marginTop: spacing[6] },
+    button: { marginTop: spacing[7] },
     link: { alignSelf: "center", marginTop: spacing[5], minHeight: 44, justifyContent: "center" },
     linkText: { ...type.label, color: colors.primaryDark },
 });
