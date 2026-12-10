@@ -49,6 +49,7 @@ export type VendorMinAggregateOutputType = {
   lng: number | null
   isOpen: boolean | null
   createdAt: Date | null
+  pushToken: string | null
 }
 
 export type VendorMaxAggregateOutputType = {
@@ -64,6 +65,7 @@ export type VendorMaxAggregateOutputType = {
   lng: number | null
   isOpen: boolean | null
   createdAt: Date | null
+  pushToken: string | null
 }
 
 export type VendorCountAggregateOutputType = {
@@ -79,6 +81,7 @@ export type VendorCountAggregateOutputType = {
   lng: number
   isOpen: number
   createdAt: number
+  pushToken: number
   _all: number
 }
 
@@ -106,6 +109,7 @@ export type VendorMinAggregateInputType = {
   lng?: true
   isOpen?: true
   createdAt?: true
+  pushToken?: true
 }
 
 export type VendorMaxAggregateInputType = {
@@ -121,6 +125,7 @@ export type VendorMaxAggregateInputType = {
   lng?: true
   isOpen?: true
   createdAt?: true
+  pushToken?: true
 }
 
 export type VendorCountAggregateInputType = {
@@ -136,6 +141,7 @@ export type VendorCountAggregateInputType = {
   lng?: true
   isOpen?: true
   createdAt?: true
+  pushToken?: true
   _all?: true
 }
 
@@ -238,6 +244,7 @@ export type VendorGroupByOutputType = {
   lng: number | null
   isOpen: boolean
   createdAt: Date
+  pushToken: string | null
   _count: VendorCountAggregateOutputType | null
   _avg: VendorAvgAggregateOutputType | null
   _sum: VendorSumAggregateOutputType | null
@@ -276,8 +283,10 @@ export type VendorWhereInput = {
   lng?: Prisma.FloatNullableFilter<"Vendor"> | number | null
   isOpen?: Prisma.BoolFilter<"Vendor"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Vendor"> | Date | string
+  pushToken?: Prisma.StringNullableFilter<"Vendor"> | string | null
   inventory?: Prisma.InventoryStockListRelationFilter
   orders?: Prisma.OrderListRelationFilter
+  offers?: Prisma.VendorOfferListRelationFilter
 }
 
 export type VendorOrderByWithRelationInput = {
@@ -293,8 +302,10 @@ export type VendorOrderByWithRelationInput = {
   lng?: Prisma.SortOrderInput | Prisma.SortOrder
   isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   inventory?: Prisma.InventoryStockOrderByRelationAggregateInput
   orders?: Prisma.OrderOrderByRelationAggregateInput
+  offers?: Prisma.VendorOfferOrderByRelationAggregateInput
 }
 
 export type VendorWhereUniqueInput = Prisma.AtLeast<{
@@ -313,8 +324,10 @@ export type VendorWhereUniqueInput = Prisma.AtLeast<{
   lng?: Prisma.FloatNullableFilter<"Vendor"> | number | null
   isOpen?: Prisma.BoolFilter<"Vendor"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Vendor"> | Date | string
+  pushToken?: Prisma.StringNullableFilter<"Vendor"> | string | null
   inventory?: Prisma.InventoryStockListRelationFilter
   orders?: Prisma.OrderListRelationFilter
+  offers?: Prisma.VendorOfferListRelationFilter
 }, "id" | "googleId" | "email">
 
 export type VendorOrderByWithAggregationInput = {
@@ -330,6 +343,7 @@ export type VendorOrderByWithAggregationInput = {
   lng?: Prisma.SortOrderInput | Prisma.SortOrder
   isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.VendorCountOrderByAggregateInput
   _avg?: Prisma.VendorAvgOrderByAggregateInput
   _max?: Prisma.VendorMaxOrderByAggregateInput
@@ -353,6 +367,7 @@ export type VendorScalarWhereWithAggregatesInput = {
   lng?: Prisma.FloatNullableWithAggregatesFilter<"Vendor"> | number | null
   isOpen?: Prisma.BoolWithAggregatesFilter<"Vendor"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Vendor"> | Date | string
+  pushToken?: Prisma.StringNullableWithAggregatesFilter<"Vendor"> | string | null
 }
 
 export type VendorCreateInput = {
@@ -368,8 +383,10 @@ export type VendorCreateInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
   inventory?: Prisma.InventoryStockCreateNestedManyWithoutVendorInput
   orders?: Prisma.OrderCreateNestedManyWithoutVendorInput
+  offers?: Prisma.VendorOfferCreateNestedManyWithoutVendorInput
 }
 
 export type VendorUncheckedCreateInput = {
@@ -385,8 +402,10 @@ export type VendorUncheckedCreateInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
   inventory?: Prisma.InventoryStockUncheckedCreateNestedManyWithoutVendorInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutVendorInput
+  offers?: Prisma.VendorOfferUncheckedCreateNestedManyWithoutVendorInput
 }
 
 export type VendorUpdateInput = {
@@ -402,8 +421,10 @@ export type VendorUpdateInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   inventory?: Prisma.InventoryStockUpdateManyWithoutVendorNestedInput
   orders?: Prisma.OrderUpdateManyWithoutVendorNestedInput
+  offers?: Prisma.VendorOfferUpdateManyWithoutVendorNestedInput
 }
 
 export type VendorUncheckedUpdateInput = {
@@ -419,8 +440,10 @@ export type VendorUncheckedUpdateInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   inventory?: Prisma.InventoryStockUncheckedUpdateManyWithoutVendorNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutVendorNestedInput
+  offers?: Prisma.VendorOfferUncheckedUpdateManyWithoutVendorNestedInput
 }
 
 export type VendorCreateManyInput = {
@@ -436,6 +459,7 @@ export type VendorCreateManyInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
 }
 
 export type VendorUpdateManyMutationInput = {
@@ -451,6 +475,7 @@ export type VendorUpdateManyMutationInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type VendorUncheckedUpdateManyInput = {
@@ -466,6 +491,7 @@ export type VendorUncheckedUpdateManyInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type VendorCountOrderByAggregateInput = {
@@ -481,6 +507,7 @@ export type VendorCountOrderByAggregateInput = {
   lng?: Prisma.SortOrder
   isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  pushToken?: Prisma.SortOrder
 }
 
 export type VendorAvgOrderByAggregateInput = {
@@ -501,6 +528,7 @@ export type VendorMaxOrderByAggregateInput = {
   lng?: Prisma.SortOrder
   isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  pushToken?: Prisma.SortOrder
 }
 
 export type VendorMinOrderByAggregateInput = {
@@ -516,6 +544,7 @@ export type VendorMinOrderByAggregateInput = {
   lng?: Prisma.SortOrder
   isOpen?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  pushToken?: Prisma.SortOrder
 }
 
 export type VendorSumOrderByAggregateInput = {
@@ -572,6 +601,20 @@ export type VendorUpdateOneRequiredWithoutOrdersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.VendorUpdateToOneWithWhereWithoutOrdersInput, Prisma.VendorUpdateWithoutOrdersInput>, Prisma.VendorUncheckedUpdateWithoutOrdersInput>
 }
 
+export type VendorCreateNestedOneWithoutOffersInput = {
+  create?: Prisma.XOR<Prisma.VendorCreateWithoutOffersInput, Prisma.VendorUncheckedCreateWithoutOffersInput>
+  connectOrCreate?: Prisma.VendorCreateOrConnectWithoutOffersInput
+  connect?: Prisma.VendorWhereUniqueInput
+}
+
+export type VendorUpdateOneRequiredWithoutOffersNestedInput = {
+  create?: Prisma.XOR<Prisma.VendorCreateWithoutOffersInput, Prisma.VendorUncheckedCreateWithoutOffersInput>
+  connectOrCreate?: Prisma.VendorCreateOrConnectWithoutOffersInput
+  upsert?: Prisma.VendorUpsertWithoutOffersInput
+  connect?: Prisma.VendorWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.VendorUpdateToOneWithWhereWithoutOffersInput, Prisma.VendorUpdateWithoutOffersInput>, Prisma.VendorUncheckedUpdateWithoutOffersInput>
+}
+
 export type VendorCreateWithoutInventoryInput = {
   id?: string
   businessName: string
@@ -585,7 +628,9 @@ export type VendorCreateWithoutInventoryInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
   orders?: Prisma.OrderCreateNestedManyWithoutVendorInput
+  offers?: Prisma.VendorOfferCreateNestedManyWithoutVendorInput
 }
 
 export type VendorUncheckedCreateWithoutInventoryInput = {
@@ -601,7 +646,9 @@ export type VendorUncheckedCreateWithoutInventoryInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutVendorInput
+  offers?: Prisma.VendorOfferUncheckedCreateNestedManyWithoutVendorInput
 }
 
 export type VendorCreateOrConnectWithoutInventoryInput = {
@@ -633,7 +680,9 @@ export type VendorUpdateWithoutInventoryInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUpdateManyWithoutVendorNestedInput
+  offers?: Prisma.VendorOfferUpdateManyWithoutVendorNestedInput
 }
 
 export type VendorUncheckedUpdateWithoutInventoryInput = {
@@ -649,7 +698,9 @@ export type VendorUncheckedUpdateWithoutInventoryInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   orders?: Prisma.OrderUncheckedUpdateManyWithoutVendorNestedInput
+  offers?: Prisma.VendorOfferUncheckedUpdateManyWithoutVendorNestedInput
 }
 
 export type VendorCreateWithoutOrdersInput = {
@@ -665,7 +716,9 @@ export type VendorCreateWithoutOrdersInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
   inventory?: Prisma.InventoryStockCreateNestedManyWithoutVendorInput
+  offers?: Prisma.VendorOfferCreateNestedManyWithoutVendorInput
 }
 
 export type VendorUncheckedCreateWithoutOrdersInput = {
@@ -681,7 +734,9 @@ export type VendorUncheckedCreateWithoutOrdersInput = {
   lng?: number | null
   isOpen?: boolean
   createdAt?: Date | string
+  pushToken?: string | null
   inventory?: Prisma.InventoryStockUncheckedCreateNestedManyWithoutVendorInput
+  offers?: Prisma.VendorOfferUncheckedCreateNestedManyWithoutVendorInput
 }
 
 export type VendorCreateOrConnectWithoutOrdersInput = {
@@ -713,7 +768,9 @@ export type VendorUpdateWithoutOrdersInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   inventory?: Prisma.InventoryStockUpdateManyWithoutVendorNestedInput
+  offers?: Prisma.VendorOfferUpdateManyWithoutVendorNestedInput
 }
 
 export type VendorUncheckedUpdateWithoutOrdersInput = {
@@ -729,7 +786,97 @@ export type VendorUncheckedUpdateWithoutOrdersInput = {
   lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   inventory?: Prisma.InventoryStockUncheckedUpdateManyWithoutVendorNestedInput
+  offers?: Prisma.VendorOfferUncheckedUpdateManyWithoutVendorNestedInput
+}
+
+export type VendorCreateWithoutOffersInput = {
+  id?: string
+  businessName: string
+  epraPermitNumber?: string | null
+  permitStatus?: $Enums.PermitStatus
+  permitExpiry?: Date | string | null
+  googleId?: string | null
+  email?: string | null
+  payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
+  createdAt?: Date | string
+  pushToken?: string | null
+  inventory?: Prisma.InventoryStockCreateNestedManyWithoutVendorInput
+  orders?: Prisma.OrderCreateNestedManyWithoutVendorInput
+}
+
+export type VendorUncheckedCreateWithoutOffersInput = {
+  id?: string
+  businessName: string
+  epraPermitNumber?: string | null
+  permitStatus?: $Enums.PermitStatus
+  permitExpiry?: Date | string | null
+  googleId?: string | null
+  email?: string | null
+  payoutPhone?: string | null
+  lat?: number | null
+  lng?: number | null
+  isOpen?: boolean
+  createdAt?: Date | string
+  pushToken?: string | null
+  inventory?: Prisma.InventoryStockUncheckedCreateNestedManyWithoutVendorInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutVendorInput
+}
+
+export type VendorCreateOrConnectWithoutOffersInput = {
+  where: Prisma.VendorWhereUniqueInput
+  create: Prisma.XOR<Prisma.VendorCreateWithoutOffersInput, Prisma.VendorUncheckedCreateWithoutOffersInput>
+}
+
+export type VendorUpsertWithoutOffersInput = {
+  update: Prisma.XOR<Prisma.VendorUpdateWithoutOffersInput, Prisma.VendorUncheckedUpdateWithoutOffersInput>
+  create: Prisma.XOR<Prisma.VendorCreateWithoutOffersInput, Prisma.VendorUncheckedCreateWithoutOffersInput>
+  where?: Prisma.VendorWhereInput
+}
+
+export type VendorUpdateToOneWithWhereWithoutOffersInput = {
+  where?: Prisma.VendorWhereInput
+  data: Prisma.XOR<Prisma.VendorUpdateWithoutOffersInput, Prisma.VendorUncheckedUpdateWithoutOffersInput>
+}
+
+export type VendorUpdateWithoutOffersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  businessName?: Prisma.StringFieldUpdateOperationsInput | string
+  epraPermitNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  permitStatus?: Prisma.EnumPermitStatusFieldUpdateOperationsInput | $Enums.PermitStatus
+  permitExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  inventory?: Prisma.InventoryStockUpdateManyWithoutVendorNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutVendorNestedInput
+}
+
+export type VendorUncheckedUpdateWithoutOffersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  businessName?: Prisma.StringFieldUpdateOperationsInput | string
+  epraPermitNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  permitStatus?: Prisma.EnumPermitStatusFieldUpdateOperationsInput | $Enums.PermitStatus
+  permitExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  googleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payoutPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lat?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  lng?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  isOpen?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  inventory?: Prisma.InventoryStockUncheckedUpdateManyWithoutVendorNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutVendorNestedInput
 }
 
 
@@ -740,11 +887,13 @@ export type VendorUncheckedUpdateWithoutOrdersInput = {
 export type VendorCountOutputType = {
   inventory: number
   orders: number
+  offers: number
 }
 
 export type VendorCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   inventory?: boolean | VendorCountOutputTypeCountInventoryArgs
   orders?: boolean | VendorCountOutputTypeCountOrdersArgs
+  offers?: boolean | VendorCountOutputTypeCountOffersArgs
 }
 
 /**
@@ -771,6 +920,13 @@ export type VendorCountOutputTypeCountOrdersArgs<ExtArgs extends runtime.Types.E
   where?: Prisma.OrderWhereInput
 }
 
+/**
+ * VendorCountOutputType without action
+ */
+export type VendorCountOutputTypeCountOffersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.VendorOfferWhereInput
+}
+
 
 export type VendorSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -785,8 +941,10 @@ export type VendorSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   lng?: boolean
   isOpen?: boolean
   createdAt?: boolean
+  pushToken?: boolean
   inventory?: boolean | Prisma.Vendor$inventoryArgs<ExtArgs>
   orders?: boolean | Prisma.Vendor$ordersArgs<ExtArgs>
+  offers?: boolean | Prisma.Vendor$offersArgs<ExtArgs>
   _count?: boolean | Prisma.VendorCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["vendor"]>
 
@@ -803,6 +961,7 @@ export type VendorSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   lng?: boolean
   isOpen?: boolean
   createdAt?: boolean
+  pushToken?: boolean
 }, ExtArgs["result"]["vendor"]>
 
 export type VendorSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -818,6 +977,7 @@ export type VendorSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   lng?: boolean
   isOpen?: boolean
   createdAt?: boolean
+  pushToken?: boolean
 }, ExtArgs["result"]["vendor"]>
 
 export type VendorSelectScalar = {
@@ -833,12 +993,14 @@ export type VendorSelectScalar = {
   lng?: boolean
   isOpen?: boolean
   createdAt?: boolean
+  pushToken?: boolean
 }
 
-export type VendorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "businessName" | "epraPermitNumber" | "permitStatus" | "permitExpiry" | "googleId" | "email" | "payoutPhone" | "lat" | "lng" | "isOpen" | "createdAt", ExtArgs["result"]["vendor"]>
+export type VendorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "businessName" | "epraPermitNumber" | "permitStatus" | "permitExpiry" | "googleId" | "email" | "payoutPhone" | "lat" | "lng" | "isOpen" | "createdAt" | "pushToken", ExtArgs["result"]["vendor"]>
 export type VendorInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   inventory?: boolean | Prisma.Vendor$inventoryArgs<ExtArgs>
   orders?: boolean | Prisma.Vendor$ordersArgs<ExtArgs>
+  offers?: boolean | Prisma.Vendor$offersArgs<ExtArgs>
   _count?: boolean | Prisma.VendorCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type VendorIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -849,6 +1011,7 @@ export type $VendorPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
   objects: {
     inventory: Prisma.$InventoryStockPayload<ExtArgs>[]
     orders: Prisma.$OrderPayload<ExtArgs>[]
+    offers: Prisma.$VendorOfferPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -863,6 +1026,7 @@ export type $VendorPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     lng: number | null
     isOpen: boolean
     createdAt: Date
+    pushToken: string | null
   }, ExtArgs["result"]["vendor"]>
   composites: {}
 }
@@ -1259,6 +1423,7 @@ export interface Prisma__VendorClient<T, Null = never, ExtArgs extends runtime.T
   readonly [Symbol.toStringTag]: "PrismaPromise"
   inventory<T extends Prisma.Vendor$inventoryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Vendor$inventoryArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InventoryStockPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   orders<T extends Prisma.Vendor$ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Vendor$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  offers<T extends Prisma.Vendor$offersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Vendor$offersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VendorOfferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1300,6 +1465,7 @@ export interface VendorFieldRefs {
   readonly lng: Prisma.FieldRef<"Vendor", 'Float'>
   readonly isOpen: Prisma.FieldRef<"Vendor", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Vendor", 'DateTime'>
+  readonly pushToken: Prisma.FieldRef<"Vendor", 'String'>
 }
     
 
@@ -1738,6 +1904,30 @@ export type Vendor$ordersArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   distinct?: Prisma.OrderScalarFieldEnum | Prisma.OrderScalarFieldEnum[]
+}
+
+/**
+ * Vendor.offers
+ */
+export type Vendor$offersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the VendorOffer
+   */
+  select?: Prisma.VendorOfferSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the VendorOffer
+   */
+  omit?: Prisma.VendorOfferOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.VendorOfferInclude<ExtArgs> | null
+  where?: Prisma.VendorOfferWhereInput
+  orderBy?: Prisma.VendorOfferOrderByWithRelationInput | Prisma.VendorOfferOrderByWithRelationInput[]
+  cursor?: Prisma.VendorOfferWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.VendorOfferScalarFieldEnum | Prisma.VendorOfferScalarFieldEnum[]
 }
 
 /**

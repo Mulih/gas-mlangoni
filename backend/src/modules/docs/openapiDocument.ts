@@ -3,13 +3,13 @@ import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } 
 import { updateCustomerSchema, createAddressSchema } from "../customers/customersSchema";
 import { assignRiderSchema, createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
 import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema } from "../riders/ridersSchemas";
-import { createVendorSchema, setInventorySchema, updateVendorSchema } from "../vendors/vendorsSchemas";
+import { createVendorSchema, setInventorySchema, updateVendorSchema, signUpVendorSchema, updateOwnVendorSchema } from "../vendors/vendorsSchemas";
 import { setCylinderPriceSchema } from "../cylinderPrices/cylinderPricesSchema";
 import { darajaCallbackSchema } from "../payments/paymentsSchemas";
 import { updatePayoutSchema } from "../payouts/payoutsSchemas";
 
 // Who may call a route. Each one maps to a security scheme below.
-type Caller = "public" | "customer" | "rider" | "approvedRider" | "signup" | "admin" | "daraja";
+type Caller = "public" | "customer" | "rider" | "approvedRider" | "vendor" | "verifiedVendor" | "signup" | "admin" | "daraja";
 
 export interface Operation {
     method: "get" | "post" | "patch";
@@ -33,8 +33,8 @@ export const operations: Operation[] = [
         responses: { 202: "Code sent: { retryAfterSec }", 400: "invalid_phone", 429: "rate_limited, with retryAfterSec", 502: "sms_failed" } },
     { method: "post", path: "/auth/otp/verify", tag: "Auth", summary: "Customer sign-in (creates the account on first sign-in)", caller: "public", body: otpVerifySchema,
         responses: { 200: "{ accessToken, refreshToken, customer }", 400: "invalid_phone, invalid_code (with attemptsLeft) or code_expired", 429: "too_many_attempts" } },
-    { method: "post", path: "/auth/google", tag: "Auth", summary: "Rider sign-in or sign-up start; admin sign-in", caller: "public", body: googleSignInSchema,
-        responses: { 200: "Rider: { accessToken, refreshToken, rider } or { signupToken, rider: null }. Admin: { accessToken, expiresInSec, admin }", 401: "Google couldn't verify the token", 403: "not_admin" } },
+    { method: "post", path: "/auth/google", tag: "Auth", summary: "Rider or vendor sign-in or sign-up start; admin sign-in", caller: "public", body: googleSignInSchema,
+        responses: { 200: "Rider: { accessToken, refreshToken, rider } or { signupToken, rider: null }. Vendor: the same with vendor. Admin: { accessToken, expiresInSec, admin }", 401: "Google couldn't verify the token", 403: "not_admin" } },
     { method: "post", path: "/auth/refresh", tag: "Auth", summary: "New access + refresh pair (each refresh token works once)", caller: "public", body: refreshSchema,
         responses: { 200: "{ accessToken, refreshToken }", 401: "invalid_refresh or refresh_reused" } },
     { method: "post", path: "/auth/logout", tag: "Auth", summary: "End this device's session", caller: "public", body: refreshSchema,
@@ -70,7 +70,7 @@ export const operations: Operation[] = [
     { method: "get", path: "/riders/me", tag: "Riders", summary: "Profile (any approval status)", caller: "rider",
         responses: { 200: "{ id, name, phone, email, approvalStatus, status }" } },
     { method: "get", path: "/riders/me/current-order", tag: "Riders", summary: "The job in progress", caller: "approvedRider",
-        responses: { 200: "The ASSIGNED, EN_ROUTE or AUDIT_IN_PROGRESS order with customer and address (never the code), or null" } },
+        responses: { 200: "The ASSIGNED (collect from the vendor), EN_ROUTE or AUDIT_IN_PROGRESS order with customer name and phone, address and vendor (never the code), or null" } },
     { method: "post", path: "/riders/me/current-order/complete", tag: "Riders", summary: "Type the customer's code: delivered, payouts recorded", caller: "approvedRider", body: completeDeliverySchema,
         responses: { 200: "{ orderId, status: DELIVERED, earnings }", 400: "invalid_code, with attemptsLeft", 409: "no_code_yet: the customer hasn't confirmed the weight", 429: "code_locked: the customer must confirm again for a new code" } },
     { method: "post", path: "/riders/me/location", tag: "Riders", summary: "Report the rider's position while online", caller: "approvedRider", body: riderLocationSchema,
@@ -88,7 +88,33 @@ export const operations: Operation[] = [
     { method: "patch", path: "/riders/:riderId/approval", tag: "Admin", summary: "Approve or suspend a rider", caller: "admin", body: approvalSchema,
         responses: { 200: "The rider profile", 404: "No such rider" } },
 
+    // ---- Vendor app ----
+    { method: "post", path: "/vendors/me", tag: "Vendors", summary: "Vendor sign-up (payout phone code sent with purpose VENDOR_PHONE)", caller: "signup", body: signUpVendorSchema,
+        responses: { 201: "{ accessToken, refreshToken, vendor }, permit PENDING, closed", 400: "invalid_phone or a code error", 409: "already_signed_up" } },
+    { method: "get", path: "/vendors/me", tag: "Vendors", summary: "Profile (any permit status)", caller: "vendor",
+        responses: { 200: "{ id, businessName, email, payoutPhone, epraPermitNumber, permitStatus, isOpen, lat, lng }" } },
+    { method: "patch", path: "/vendors/me", tag: "Vendors", summary: "Open or close the shop, or move its position", caller: "vendor", body: updateOwnVendorSchema,
+        responses: { 200: "The vendor profile", 409: "not_verified or no_location (when opening)" } },
+    { method: "get", path: "/vendors/me/inventory", tag: "Vendors", summary: "Own stock, zeros included", caller: "vendor",
+        responses: { 200: "[{ brand, size, quantity }]" } },
+    { method: "post", path: "/vendors/me/inventory", tag: "Vendors", summary: "Set own stock for a brand + size", caller: "vendor", body: setInventorySchema,
+        responses: { 200: "{ brand, size, quantity }" } },
+    { method: "get", path: "/vendors/me/offers", tag: "Vendors", summary: "Orders this vendor is being asked to supply", caller: "verifiedVendor",
+        responses: { 200: "[{ id, expiresAt, secondsLeft, earnings, order: { id, brand, size, orderType, address: { estateName } } }], oldest first; no customer details" } },
+    { method: "post", path: "/vendors/me/offers/:offerId/accept", tag: "Vendors", summary: "Accept: one cylinder leaves stock, riders are asked", caller: "verifiedVendor",
+        responses: { 200: "{ orderId }", 409: "offer_gone, or out_of_stock (counts as a decline)" } },
+    { method: "post", path: "/vendors/me/offers/:offerId/decline", tag: "Vendors", summary: "Decline: the next nearest vendor is asked", caller: "verifiedVendor",
+        responses: { 204: "Declined", 409: "offer_gone" } },
+    { method: "get", path: "/vendors/me/orders", tag: "Vendors", summary: "Accepted orders still to hand over, and ones handed over in the last 24 h", caller: "verifiedVendor",
+        responses: { 200: "[{ id, status, brand, size, orderType, createdAt, earnings, rider }], newest first" } },
+    { method: "post", path: "/vendors/me/orders/:orderId/handover", tag: "Vendors", summary: "The rider has the cylinder: order EN_ROUTE", caller: "verifiedVendor",
+        responses: { 200: "{ orderId, status: EN_ROUTE }", 404: "No such order, or not this vendor's", 409: "no_rider_yet or already_handed_over" } },
+    { method: "patch", path: "/vendors/me/push-token", tag: "Vendors", summary: "Save the Expo push token", caller: "vendor", body: RegisterPushTokenSchema,
+        responses: { 204: "Saved" } },
+
     // ---- Vendors, stock and prices ----
+    { method: "get", path: "/vendors", tag: "Admin", summary: "All vendors, newest first (?permitStatus=PENDING|VERIFIED|REJECTED|EXPIRED)", caller: "admin",
+        responses: { 200: "Array of vendor profiles with createdAt", 400: "unknown permitStatus" } },
     { method: "post", path: "/vendors", tag: "Admin", summary: "Create a vendor (permit PENDING)", caller: "admin", body: createVendorSchema,
         responses: { 201: "The vendor", 400: "invalid_phone (payoutPhone)" } },
     { method: "patch", path: "/vendors/:vendorId", tag: "Admin", summary: "Set a vendor's location, open/closed, permit status or payout number", caller: "admin", body: updateVendorSchema,
@@ -104,9 +130,9 @@ export const operations: Operation[] = [
     { method: "patch", path: "/orders/:orderId/status", tag: "Admin", summary: "Move an order to any state the state machine allows", caller: "admin", body: updateOrderStatusSchema,
         responses: { 200: "The order", 400: "Move not allowed", 404: "No such order" } },
     { method: "post", path: "/orders/:orderId/assign", tag: "Admin", summary: "Give a DISPATCH_TIMEOUT order to a rider by hand", caller: "admin", body: assignRiderSchema,
-        responses: { 200: "The order, now EN_ROUTE", 400: "Order not in DISPATCH_TIMEOUT, or rider_not_approved", 404: "No such order or rider", 409: "rider_busy: on a job or answering an offer" } },
-    { method: "post", path: "/orders/:orderId/debug-dispatch", tag: "Admin", summary: "Run dispatch again by hand", caller: "admin",
-        responses: { 200: "{ ok: true }" } },
+        responses: { 200: "The order, now ASSIGNED (the rider collects from the vendor)", 400: "Order not in DISPATCH_TIMEOUT, or rider_not_approved", 404: "No such order or rider", 409: "rider_busy: on a job or answering an offer" } },
+    { method: "post", path: "/orders/:orderId/debug-dispatch", tag: "Admin", summary: "Ask riders again for a DISPATCH_TIMEOUT order", caller: "admin",
+        responses: { 200: "{ ok: true }", 400: "not_dispatch_timeout" } },
 
     // ---- Payouts ----
     { method: "get", path: "/payouts", tag: "Admin", summary: "Payouts, oldest first (?status=PENDING|PAID|FAILED)", caller: "admin",
@@ -125,6 +151,8 @@ const security: Record<Caller, Record<string, string[]>[]> = {
     customer: [{ accessToken: [] }],
     rider: [{ accessToken: [] }],
     approvedRider: [{ accessToken: [] }],
+    vendor: [{ accessToken: [] }],
+    verifiedVendor: [{ accessToken: [] }],
     signup: [{ signupToken: [] }],
     admin: [{ adminToken: [] }, { adminKey: [] }],
     // The secret is in the URL, not a header
@@ -136,7 +164,9 @@ const callerNote: Record<Caller, string> = {
     customer: "Customer access token.",
     rider: "Rider access token, any approval status.",
     approvedRider: "Rider access token; PENDING or SUSPENDED riders get 403.",
-    signup: "Sign-up token from POST /auth/google.",
+    vendor: "Vendor access token, any permit status.",
+    verifiedVendor: "Vendor access token; vendors whose permit isn't VERIFIED get 403.",
+    signup: "Sign-up token from POST /auth/google (rider or vendor).",
     admin: "Admin token from POST /auth/google, or the x-admin-key header.",
     daraja: "Called by Safaricom; the secret at the end of the URL is the proof.",
 };
@@ -213,8 +243,8 @@ export function buildOpenApiDocument() {
         paths,
         components: {
             securitySchemes: {
-                accessToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "15-minute customer or rider token" },
-                signupToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "15-minute rider sign-up token" },
+                accessToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "15-minute customer, rider or vendor token" },
+                signupToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "15-minute rider or vendor sign-up token" },
                 adminToken: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "1-hour admin token" },
                 adminKey: { type: "apiKey", in: "header", name: "x-admin-key" },
             },

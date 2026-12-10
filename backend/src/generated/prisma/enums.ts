@@ -41,6 +41,8 @@ export type RiderApproval = (typeof RiderApproval)[keyof typeof RiderApproval]
 export const OrderStatus = {
   PLACED: 'PLACED',
   ESCROW_HELD: 'ESCROW_HELD',
+  AWAITING_VENDOR: 'AWAITING_VENDOR',
+  NO_VENDOR: 'NO_VENDOR',
   DISPATCHING: 'DISPATCHING',
   DISPATCH_TIMEOUT: 'DISPATCH_TIMEOUT',
   ASSIGNED: 'ASSIGNED',
@@ -85,7 +87,8 @@ export type OrderType = (typeof OrderType)[keyof typeof OrderType]
 
 export const OtpPurpose = {
   SIGN_IN: 'SIGN_IN',
-  RIDER_PHONE: 'RIDER_PHONE'
+  RIDER_PHONE: 'RIDER_PHONE',
+  VENDOR_PHONE: 'VENDOR_PHONE'
 } as const
 
 export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose]
@@ -93,7 +96,8 @@ export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose]
 
 export const UserType = {
   CUSTOMER: 'CUSTOMER',
-  RIDER: 'RIDER'
+  RIDER: 'RIDER',
+  VENDOR: 'VENDOR'
 } as const
 
 export type UserType = (typeof UserType)[keyof typeof UserType]

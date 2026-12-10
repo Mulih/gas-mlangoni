@@ -7,6 +7,7 @@ import { verifyGoogleIdToken, InvalidGoogleTokenError } from "./googleVerifier";
 import { signSignupToken, signAdminToken, ADMIN_TOKEN_SECONDS } from "./tokens";
 import { isAdminEmail } from "./adminEmails";
 import { riderProfileSelect } from "../riders/riderProfile";
+import { vendorProfileSelect } from "../vendors/vendorProfile";
 import { normalisePhone } from "./phone";
 import { requestOtp, verifyOtp, consumeOtp, OtpError } from "./otp";
 import { createSession, rotateSession, revokeSession, SessionError } from "./sessions";
@@ -62,6 +63,23 @@ authRouter.post("/google", validate(googleSignInSchema), async (req, res) => {
             // So the dashboard knows when to ask for a new sign-in
             expiresInSec: ADMIN_TOKEN_SECONDS,
             admin: { email: identity.email },
+        });
+    }
+
+    if (role === "vendor") {
+        // Same as riders below: a known vendor gets a session, a new one
+        // a sign-up token for POST /vendors/me
+        const vendor = await prisma.vendor.findUnique({
+            where: { googleId: identity.googleId },
+            select: vendorProfileSelect,
+        });
+        if (vendor) {
+            const tokens = await createSession(prisma, { userType: "VENDOR", userId: vendor.id });
+            return res.json({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, vendor });
+        }
+        return res.json({
+            signupToken: signSignupToken({ sub: identity.googleId, email: identity.email }),
+            vendor: null,
         });
     }
 

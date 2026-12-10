@@ -22,7 +22,7 @@ import { fonts, type } from "../theme/typography";
 type Props = BottomTabScreenProps<RiderTabParamList, "Home">;             // gives us navigation.navigate("Profile")
 
 // Backend status -> words a rider understands.
-const STATUS_LABELS: Record<string, string> = { ASSIGNED: "Assigned", EN_ROUTE: "On the way", AUDIT_IN_PROGRESS: "Enter code" };
+const STATUS_LABELS: Record<string, string> = { ASSIGNED: "Collect", EN_ROUTE: "On the way", AUDIT_IN_PROGRESS: "Enter code" };
 
 export function HomeScreen({ navigation }: Props) {
     const { order, offline, reload } = useCurrentOrder();                 // current delivery + connection state
@@ -36,13 +36,21 @@ export function HomeScreen({ navigation }: Props) {
     const name = firstName(rider?.name);                                   // "Test Rider" -> "Test"
     const avatarLetter = name.charAt(0).toUpperCase() || "R";       // initial for the avatar, "R" for Rider as a fallback
 
-    // Opens the customer's location in whichever map app the phone uses.
+    // Before the handover the rider goes to the shop, after it to the customer
+    const collecting = order?.status === "ASSIGNED";
+
+    // Opens the next stop in whichever map app the phone uses.
     function openMaps() {
         if (!order) return;                                               // nothing to open
-        const { gpsLat, gpsLng } = order.address;                         // destination coordinates
+        const lat = collecting ? order.vendor.lat : order.address.gpsLat;   // destination coordinates
+        const lng = collecting ? order.vendor.lng : order.address.gpsLng;
+        if (lat === null || lng === null) {
+            Alert.alert("Maps", "This shop has no map position yet.");
+            return;
+        }
         const url = Platform.select({
-            ios: `http://maps.apple.com/?ll=${gpsLat},${gpsLng}`,         // iOS does not understand geo: links
-            default: `geo:${gpsLat},${gpsLng}?q=${gpsLat},${gpsLng}`,     // Android opens its default map app
+            ios: `http://maps.apple.com/?ll=${lat},${lng}`,               // iOS does not understand geo: links
+            default: `geo:${lat},${lng}?q=${lat},${lng}`,                 // Android opens its default map app
         });
         Linking.openURL(url!).catch(() => Alert.alert("Maps", "Could not open a maps app on this phone.")); // tell the rider if it fails
     }
@@ -128,6 +136,9 @@ export function HomeScreen({ navigation }: Props) {
                         <Text style={styles.label}>Deliver</Text>
                         <Text style={styles.value}>{order.size} - {order.brand}</Text>
 
+                        <Text style={styles.label}>{collecting ? "Collect from" : "Collected from"}</Text>
+                        <Text style={styles.value}>{order.vendor.businessName}</Text>
+
                         <Text style={styles.label}>Customer</Text>
                         <Text style={styles.value}>{order.customer.name || "Customer"}</Text>
                         <Text style={styles.valueMuted}>{order.customer.phone}</Text>
@@ -144,10 +155,12 @@ export function HomeScreen({ navigation }: Props) {
                         ) : (
                             <>
                                 <View style={styles.buttonWrap}>
-                                    <PrimaryButton title="Open in Maps" onPress={openMaps} />
+                                    <PrimaryButton title={collecting ? "Directions to shop" : "Directions to customer"} onPress={openMaps} />
                                 </View>
                                 <Text style={styles.handover}>
-                                    At the door: weigh the cylinder with the customer. They confirm the weight in their app and read you a 4-digit code.
+                                    {collecting
+                                        ? "At the shop: collect the cylinder. The shop taps \"Handed to rider\", and this screen switches to the customer."
+                                        : "At the door: weigh the cylinder with the customer. They confirm the weight in their app and read you a 4-digit code."}
                                 </Text>
                             </>
                         )}

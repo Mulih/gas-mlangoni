@@ -4,7 +4,7 @@ import request from "supertest";
 // Fake database: the calls POST /orders/:orderId/assign makes
 vi.mock("../src/lib/prisma", () => {
     const prisma = {
-        order: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+        order: { findUnique: vi.fn(), updateMany: vi.fn() },
         rider: { findUnique: vi.fn(), updateMany: vi.fn() },
         $transaction: async (fn: (tx: unknown) => unknown) => fn(prisma),
     };
@@ -17,7 +17,6 @@ import { notifyOrder } from "../src/modules/realtime/realtime";   // a fake, fro
 
 const findOrder = vi.mocked(prisma.order.findUnique);    // typed handles on the fakes
 const moveOrder = vi.mocked(prisma.order.updateMany);
-const updateOrder = vi.mocked(prisma.order.update);
 const findRider = vi.mocked(prisma.rider.findUnique);
 const claimRider = vi.mocked(prisma.rider.updateMany);
 
@@ -32,14 +31,17 @@ beforeEach(() => {
     findRider.mockResolvedValue({ approvalStatus: "APPROVED" } as never);
 });
 
-it("gives a timed-out order to a free rider, who heads out straight away", async () => {
+it("gives a timed-out order to a free rider, who collects it from the vendor", async () => {
     claimRider.mockResolvedValue({ count: 1 });
     moveOrder.mockResolvedValue({ count: 1 });
-    updateOrder.mockResolvedValue({ id: "o-1", status: "EN_ROUTE", riderId: RIDER_ID } as never);
+    // First the status check, then the order as saved
+    findOrder.mockResolvedValueOnce({ status: "DISPATCH_TIMEOUT" } as never);
+    findOrder.mockResolvedValueOnce({ id: "o-1", status: "ASSIGNED", riderId: RIDER_ID } as never);
 
     const res = await assign();
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: "o-1", status: "EN_ROUTE", riderId: RIDER_ID });
+    // Stays ASSIGNED: the vendor's handover sends it EN_ROUTE
+    expect(res.body).toEqual({ id: "o-1", status: "ASSIGNED", riderId: RIDER_ID });
     // The rider may be offline (an admin phoned them), but not busy
     expect(claimRider).toHaveBeenCalledWith({
         where: { id: RIDER_ID, status: { in: ["OFFLINE", "AVAILABLE"] } },

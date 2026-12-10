@@ -5,6 +5,7 @@ import { app } from "../src/app";
 import { operations } from "../src/modules/docs/openapiDocument";
 import { customersRouter } from "../src/modules/customers/customersRouter";
 import { vendorsRouter } from "../src/modules/vendors/vendorsRouter";
+import { vendorMeRouter } from "../src/modules/vendors/vendorMeRouter";
 import { cylinderPricesRouter } from "../src/modules/cylinderPrices/cylinderPricesRouter";
 import { ridersRouter } from "../src/modules/riders/ridersRouter";
 import { ordersRouter } from "../src/modules/orders/ordersRouter";
@@ -19,6 +20,7 @@ afterEach(() => vi.unstubAllEnvs());
 // so they're listed here; a new router must be added in both places.
 const mounts: [string, Router][] = [
     ["/customers", customersRouter],
+    ["/vendors/me", vendorMeRouter],
     ["/vendors", vendorsRouter],
     ["/cylinder-prices", cylinderPricesRouter],
     ["/riders", ridersRouter],

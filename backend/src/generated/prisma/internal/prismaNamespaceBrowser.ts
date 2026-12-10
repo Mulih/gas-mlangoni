@@ -64,7 +64,8 @@ export const ModelName = {
   Session: 'Session',
   Payout: 'Payout',
   RiderLocation: 'RiderLocation',
-  RiderOffer: 'RiderOffer'
+  RiderOffer: 'RiderOffer',
+  VendorOffer: 'VendorOffer'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -119,7 +120,8 @@ export const VendorScalarFieldEnum = {
   lat: 'lat',
   lng: 'lng',
   isOpen: 'isOpen',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  pushToken: 'pushToken'
 } as const
 
 export type VendorScalarFieldEnum = (typeof VendorScalarFieldEnum)[keyof typeof VendorScalarFieldEnum]
@@ -278,6 +280,19 @@ export const RiderOfferScalarFieldEnum = {
 } as const
 
 export type RiderOfferScalarFieldEnum = (typeof RiderOfferScalarFieldEnum)[keyof typeof RiderOfferScalarFieldEnum]
+
+
+export const VendorOfferScalarFieldEnum = {
+  id: 'id',
+  orderId: 'orderId',
+  vendorId: 'vendorId',
+  status: 'status',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  respondedAt: 'respondedAt'
+} as const
+
+export type VendorOfferScalarFieldEnum = (typeof VendorOfferScalarFieldEnum)[keyof typeof VendorOfferScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-// Body for POST /auth/google. "vendor" joins the enum when the vendor app is built.
+// Body for POST /auth/google
 export const googleSignInSchema = z.object({
     idToken: z.string().min(1, "idToken is required"),  // the token the app got from google
-    role: z.enum(["rider", "admin"]),   // which app is signing in
+    role: z.enum(["rider", "vendor", "admin"]),   // which app is signing in
 });
 
 // Body for POST /auth/otp/request. The phone is normalised in the route, so it can
 // answer with the stable invalid_phone code instead of a generic validation error.
 export const otpRequestSchema = z.object({
     phone: z.string(),
-    purpose: z.enum(["SIGN_IN", "RIDER_PHONE"]).default("SIGN_IN"),
+    purpose: z.enum(["SIGN_IN", "RIDER_PHONE", "VENDOR_PHONE"]).default("SIGN_IN"),
 });
 
 // Body for POST /auth/otp/verify (customer sign-in)

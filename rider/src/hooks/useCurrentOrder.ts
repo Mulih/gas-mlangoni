@@ -3,8 +3,9 @@ import { apiFetch, ApiError } from "../api/client";   // adds the rider's token 
 import { useAuth } from "../auth/AuthContext";
 import { useLiveEvents } from "../live/liveSocket";
 
-// What GET /riders/me/current-order returns (status is ASSIGNED, EN_ROUTE or
-// AUDIT_IN_PROGRESS, which means the customer has the code ready)
+// What GET /riders/me/current-order returns. ASSIGNED: collect from the
+// shop. EN_ROUTE: the shop handed it over, go to the customer.
+// AUDIT_IN_PROGRESS: the customer has the code ready.
 export interface CurrentOrder {
     id: string;
     brand: string;
@@ -14,6 +15,8 @@ export interface CurrentOrder {
     totalAmount: string;                                              // Prisma Decimal arrives as a string
     customer: { name?: string; phone: string };
     address: { estateName: string; gpsLat: number; gpsLng: number };
+    // The shop the cylinder is collected from; lat/lng null for a shop with no position yet
+    vendor: { businessName: string; lat: number | null; lng: number | null };
 }
 
 // The rider's current job. Fetched once on opening, then again only when

@@ -43,17 +43,27 @@ export async function catalogueNear(customer: Point) {
         .map((p) => ({ brand: p.brand, size: p.size, price: p.price }));
 }
 
+// Every open vendor within range with this brand + size in stock,
+// nearest first. Vendor offers go down this list.
+export async function vendorsWithStockNear(customer: Point, brand: string, size: string) {
+    const vendors = await openVendorsNear(customer);
+    return vendors.filter((v) => v.inventory.some((i) => i.brand === brand && i.size === size));
+}
+
 // The nearest open vendor with this brand + size in stock, or null
 export async function nearestVendorWithStock(customer: Point, brand: string, size: string) {
-    const vendors = await openVendorsNear(customer);
-    return vendors.find((v) => v.inventory.some((i) => i.brand === brand && i.size === size)) ?? null;
+    return (await vendorsWithStockNear(customer, brand, size))[0] ?? null;
 }
 
 // Takes one cylinder out of the order's vendor's stock. One conditional
 // update, so two paid orders can't both take the last cylinder: the
 // second finds quantity 0 and gets false.
-export async function reserveCylinder(order: { vendorId: string; brand: string; size: string }): Promise<boolean> {
-    const { count } = await prisma.inventoryStock.updateMany({
+// Pass a transaction client to make it part of a bigger change.
+export async function reserveCylinder(
+    order: { vendorId: string; brand: string; size: string },
+    db: Pick<typeof prisma, "inventoryStock"> = prisma,
+): Promise<boolean> {
+    const { count } = await db.inventoryStock.updateMany({
         where: { vendorId: order.vendorId, brand: order.brand, size: order.size, quantity: { gt: 0 } },
         data: { quantity: { decrement: 1 } },
     });

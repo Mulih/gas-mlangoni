@@ -74,7 +74,13 @@ ridersRouter.get("/me/current-order", requireRole("rider"), requireApproved, asy
     const order = await prisma.order.findFirst({
         // AUDIT_IN_PROGRESS: the customer has confirmed the weight and the app asks for the code
         where: { riderId: req.auth!.sub, status: { in: ["ASSIGNED", "EN_ROUTE", "AUDIT_IN_PROGRESS"] } },   // the id comes from the token, never the URL
-        include: { customer: true, address: true },                                     // the app shows both
+        // The app shows the customer and address, and while ASSIGNED, the shop to collect from
+        // Only the customer's name and phone: their email and Google id aren't the rider's business
+        include: {
+            customer: { select: { name: true, phone: true } },
+            address: true,
+            vendor: { select: { businessName: true, lat: true, lng: true } },
+        },
         omit: { deliveryCode: true },                                                   // the rider must hear it from the customer
     });
     res.json(order);                                                                     // null when there's no job

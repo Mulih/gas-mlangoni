@@ -5,7 +5,7 @@ import * as Sentry from "@sentry/node";
 import { prisma } from "../../lib/prisma";
 import { verifyRoleToken } from "../auth/tokens";
 
-// Live updates for the customer and rider apps. Every live message goes
+// Live updates for the customer, rider and vendor apps. Every live message goes
 // through this module, so moving to several servers later means
 // changing only this file (Redis pub/sub in sendToUser).
 //
@@ -25,9 +25,9 @@ export const CLOSE_FORBIDDEN = 4003;      // wrong kind of user, or a rider not 
 export type LiveEvent =
     | { type: "order_updated"; orderId: string }   // the order's status (or rider) changed
     | { type: "payment_failed"; orderId: string }  // M-Pesa said no: cancelled or failed
-    | { type: "offer_changed" };                   // an offer for this rider opened or closed
+    | { type: "offer_changed" };                   // an offer for this rider or vendor opened or closed
 
-type LiveRole = "customer" | "rider";
+type LiveRole = "customer" | "rider" | "vendor";
 interface LiveUser { role: LiveRole; id: string; exp: number }
 
 // Every open connection, per user. A user signed in on two phones has two.
@@ -50,7 +50,7 @@ export function connectionCount(role: LiveRole, id: string): number {
     return connections.get(keyOf(role, id))?.size ?? 0;
 }
 
-// Tells the order's customer and rider that it changed. Call it after
+// Tells the order's customer, vendor and rider that it changed. Call it after
 // the change is saved (after the transaction), so the app never fetches
 // the old state. Never throws: a failed live message mustn't fail the
 // request that changed the order.
@@ -61,11 +61,12 @@ export function notifyOrder(orderId: string) {
 async function publishOrderUpdate(orderId: string) {
     const order = await prisma.order.findUnique({
         where: { id: orderId },
-        select: { customerId: true, riderId: true },
+        select: { customerId: true, riderId: true, vendorId: true },
     });
     if (!order) return;
     const event: LiveEvent = { type: "order_updated", orderId };
     sendToUser("customer", order.customerId, event);
+    sendToUser("vendor", order.vendorId, event);
     if (order.riderId) sendToUser("rider", order.riderId, event);
 }
 
@@ -77,6 +78,11 @@ export function notifyPaymentFailed(customerId: string, orderId: string) {
 // Tells a rider an offer for them opened or closed
 export function notifyOffer(riderId: string) {
     sendToUser("rider", riderId, { type: "offer_changed" });
+}
+
+// Tells a vendor an offer for them opened or closed
+export function notifyVendorOffer(vendorId: string) {
+    sendToUser("vendor", vendorId, { type: "offer_changed" });
 }
 
 // Who is connecting, from the same access token the REST routes use.
@@ -109,7 +115,13 @@ async function authenticate(req: IncomingMessage): Promise<LiveUser | number> {
         if (rider?.approvalStatus !== "APPROVED") return CLOSE_FORBIDDEN;
         return { role: "rider", id: token.sub, exp: token.exp };
     }
-    return CLOSE_FORBIDDEN;   // admin, vendor and sign-up tokens have no live channel
+    if (token.role === "vendor") {
+        // Same rule as requireVerifiedVendor: only verified vendors get orders
+        const vendor = await prisma.vendor.findUnique({ where: { id: token.sub }, select: { permitStatus: true } });
+        if (vendor?.permitStatus !== "VERIFIED") return CLOSE_FORBIDDEN;
+        return { role: "vendor", id: token.sub, exp: token.exp };
+    }
+    return CLOSE_FORBIDDEN;   // admin and sign-up tokens have no live channel
 }
 
 // Keeps track of one accepted connection until it closes

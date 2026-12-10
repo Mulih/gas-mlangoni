@@ -41,12 +41,21 @@ beforeEach(() => {
     timeOut.mockResolvedValue({ count: 1 });
 });
 
-it("starts dispatch by moving the order to DISPATCHING and offering it", async () => {
+it("asks riders again for a timed-out order (admin)", async () => {
     findRiders.mockResolvedValue([]);
-    await dispatchOrder("o-1");
-    expect(updateOrder).toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "DISPATCHING" } });
+    timeOut.mockResolvedValue({ count: 1 });
+    expect(await dispatchOrder("o-1")).toBe(true);
+    // Only from DISPATCH_TIMEOUT, in one statement
+    expect(timeOut).toHaveBeenCalledWith({ where: { id: "o-1", status: "DISPATCH_TIMEOUT" }, data: { status: "DISPATCHING" } });
     expect(liveOrder).toHaveBeenCalledWith("o-1");     // the customer sees "Finding Rider"
     expect(findRiders).toHaveBeenCalled();
+});
+
+it("won't re-dispatch an order that isn't waiting in DISPATCH_TIMEOUT", async () => {
+    timeOut.mockResolvedValue({ count: 0 });
+    expect(await dispatchOrder("o-1")).toBe(false);
+    expect(findRiders).not.toHaveBeenCalled();
+    expect(liveOrder).not.toHaveBeenCalled();
 });
 
 it("only asks AVAILABLE, APPROVED riders who haven't been offered this order", async () => {

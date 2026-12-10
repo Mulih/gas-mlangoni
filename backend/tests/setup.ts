@@ -17,5 +17,6 @@ import { vi } from "vitest";
 vi.mock("../src/modules/realtime/realtime", () => ({
     notifyOrder: vi.fn(),
     notifyOffer: vi.fn(),
+    notifyVendorOffer: vi.fn(),
     notifyPaymentFailed: vi.fn(),
 }));

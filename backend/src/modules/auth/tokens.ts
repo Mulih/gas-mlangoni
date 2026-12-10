@@ -11,9 +11,9 @@ export interface RoleTokenPayload {
     sid?: string;   // the Session row behind an access token; absent on a "google" sign-up token
 }
 
-// Short-lived token for a signed-in customer or rider. The app swaps its refresh token
+// Short-lived token for a signed-in customer, rider or vendor. The app swaps its refresh token
 // for a new one of these every 15 minutes, so a stolen access token is useful only briefly.
-export function signAccessToken(payload: { sub: string; role: "customer" | "rider"; sid: string }): string {
+export function signAccessToken(payload: { sub: string; role: "customer" | "rider" | "vendor"; sid: string }): string {
     return jwt.sign(payload, secret(), { expiresIn: "15m" });
 }
 
@@ -24,7 +24,7 @@ function secret(): string {
     return s;
 }
 
-// Token for someone who signed in with Google but hasn't signed up as a rider yet.
+// Token for someone who signed in with Google but hasn't signed up as a rider or vendor yet.
 // It only opens the sign-up route, and lasts 15 minutes: long enough to fill in the form.
 export function signSignupToken(payload: { sub: string; email: string }): string {
     return jwt.sign({ ...payload, role: "google" }, secret(), { expiresIn: "15m" });

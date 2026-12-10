@@ -17,13 +17,25 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, Transition[]> = {
         { to: "ESCROW_HELD", manual: false },
         { to: "CANCELLED", manual: false },
     ],
-    ESCROW_HELD: [{ to: "DISPATCHING", manual: false }],
+    // Paid: vendors are asked first, riders only once one has said yes
+    ESCROW_HELD: [{ to: "AWAITING_VENDOR", manual: false }],
+    AWAITING_VENDOR: [
+        { to: "DISPATCHING", manual: false },
+        { to: "NO_VENDOR", manual: false },
+    ],
+    // Nobody could supply it: an admin asks the vendors again (after
+    // phoning one) or refunds
+    NO_VENDOR: [
+        { to: "AWAITING_VENDOR", manual: true },
+        { to: "REFUNDED", manual: true },
+    ],
     DISPATCHING: [
         { to: "ASSIGNED", manual: false },
         { to: "DISPATCH_TIMEOUT", manual: false },
     ],
     DISPATCH_TIMEOUT: [
         { to: "ASSIGNED", manual: true},
+        { to: "DISPATCHING", manual: true },
         { to: "REFUNDED", manual: true },
     ],
     ASSIGNED: [{ to: "EN_ROUTE", manual: false }],

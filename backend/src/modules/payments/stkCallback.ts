@@ -2,8 +2,7 @@ import * as Sentry from "@sentry/node";
 import { prisma } from "../../lib/prisma";
 import { darajaCallbackSchema } from "./paymentsSchemas";
 import { assertValidTransition } from "../orders/orderStateMachine";
-import { dispatchOrder } from "../orders/dispatch";
-import { reserveCylinder } from "../matching/matching";
+import { startVendorMatching } from "../orders/vendorOffers";
 import { notifyOrder, notifyPaymentFailed } from "../realtime/realtime";
 
 // What happens when M-Pesa reports a payment result.
@@ -54,21 +53,9 @@ export async function processStkCallback(body: unknown): Promise<void> {
         });
         notifyOrder(payment.orderId);   // the payment screen shows "confirmed"
 
-        // The money is in: take the cylinder out of the vendor's stock
-        // now. If someone else's paid order took the last one first, no
-        // rider is sent; the order waits for an admin (another vendor,
-        // or a refund), the same as when no rider is free.
-        if (!(await reserveCylinder(payment.order))) {
-            Sentry.captureMessage(`Order ${payment.orderId} paid but the vendor's stock ran out`, "warning");
-            assertValidTransition("ESCROW_HELD", "DISPATCHING");
-            await prisma.order.update({ where: { id: payment.orderId }, data: { status: "DISPATCHING" } });
-            assertValidTransition("DISPATCHING", "DISPATCH_TIMEOUT");
-            await prisma.order.update({ where: { id: payment.orderId }, data: { status: "DISPATCH_TIMEOUT" } });
-            notifyOrder(payment.orderId);
-            return;
-        }
-
-        await dispatchOrder(payment.orderId);
+        // The money is in: ask the nearest vendor with stock. The
+        // cylinder comes out of their stock when they accept.
+        await startVendorMatching(payment.orderId);
         return;
     }
 

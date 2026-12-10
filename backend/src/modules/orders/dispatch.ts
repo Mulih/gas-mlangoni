@@ -11,12 +11,20 @@ const LOCATION_FRESH_MS = 2 * 60 * 1000;
 // How long a rider has to answer an offer
 export const RIDER_OFFER_MS = 30 * 1000;
 
-// called directly by the payment callback the instant escrow is confirmed
-export async function dispatchOrder(orderId: string) {
-    assertValidTransition("ESCROW_HELD", "DISPATCHING");
-    await prisma.order.update({ where: { id: orderId }, data: { status: "DISPATCHING" } });
+// Admin only: looks for a rider again for an order nobody took. Riders
+// who were already offered it are skipped. False when the order isn't
+// waiting in DISPATCH_TIMEOUT. (Normal dispatch starts when a vendor
+// accepts: see vendorOffers.ts.)
+export async function dispatchOrder(orderId: string): Promise<boolean> {
+    assertValidTransition("DISPATCH_TIMEOUT", "DISPATCHING");
+    const { count } = await prisma.order.updateMany({
+        where: { id: orderId, status: "DISPATCH_TIMEOUT" },
+        data: { status: "DISPATCHING" },
+    });
+    if (count === 0) return false;
     notifyOrder(orderId);   // the customer sees "Finding Rider"
     await offerNextRider(orderId);
+    return true;
 }
 
 // Offers the order to the nearest free rider who hasn't been offered it

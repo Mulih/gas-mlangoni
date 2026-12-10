@@ -39,7 +39,7 @@ beforeEach(() => {
 
 // ---- Accepting ----
 
-it("accepts: the offer, the rider and the order all change together, and the rider heads out", async () => {
+it("accepts: the offer, the rider and the order all change together; the rider goes to the vendor", async () => {
     closeOffers.mockResolvedValue({ count: 1 });
     setRider.mockResolvedValue({ count: 1 });
     moveOrder.mockResolvedValue({ count: 1 });
@@ -53,7 +53,8 @@ it("accepts: the offer, the rider and the order all change together, and the rid
     });
     expect(setRider).toHaveBeenCalledWith({ where: { id: "r-1", status: "OFFERED" }, data: { status: "ON_DELIVERY" } });
     expect(moveOrder).toHaveBeenCalledWith({ where: { id: "o-1", status: "DISPATCHING" }, data: { status: "ASSIGNED", riderId: "r-1" } });
-    expect(updateOrder).toHaveBeenCalledWith({ where: { id: "o-1" }, data: { status: "EN_ROUTE" } });
+    // Stays ASSIGNED until the vendor hands the cylinder over
+    expect(updateOrder).not.toHaveBeenCalled();
     // After the save: the customer sees their rider
     expect(liveOrder).toHaveBeenCalledWith("o-1");
     expect(liveOffer).toHaveBeenCalledWith("r-1");

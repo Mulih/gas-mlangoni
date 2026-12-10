@@ -124,9 +124,14 @@ model Vendor {
 
   createdAt DateTime @default(now()) @map("created_at")
 
+  // Expo push token, so an offer reaches a vendor whose app is closed
+  pushToken String? @map("push_token")
+
   inventory InventoryStock[]
 
   orders Order[]
+
+  offers VendorOffer[]
 
   @@map("vendors")
 }
@@ -302,6 +307,8 @@ model Order {
 
   riderOffers RiderOffer[]
 
+  vendorOffers VendorOffer[]
+
   @@index([customerId])
   @@index([vendorId])
 
@@ -311,9 +318,15 @@ model Order {
 enum OrderStatus {
   PLACED
   ESCROW_HELD
+  // Paid; a vendor is being asked to take it (60 s each, nearest first)
+  AWAITING_VENDOR
+  // Every vendor nearby declined or let it expire: an admin refunds
+  NO_VENDOR
   DISPATCHING
   DISPATCH_TIMEOUT
-  ASSIGNED 
+  // A rider accepted and is on the way to the vendor; the vendor's
+  // "Handed to rider" moves it to EN_ROUTE
+  ASSIGNED
   EN_ROUTE
   AUDIT_IN_PROGRESS
   AUDIT_FAILED
@@ -389,12 +402,15 @@ enum OrderType {
 enum OtpPurpose {
   SIGN_IN
   RIDER_PHONE
+  // proves a vendor holds the M-Pesa number their payouts go to
+  VENDOR_PHONE
 }
 
 // Which table a session's userId points to
 enum UserType {
   CUSTOMER
-  RIDER 
+  RIDER
+  VENDOR
 }
 
 // One SMS code we sent. We never store the code itself, only its hash,
@@ -557,4 +573,30 @@ enum OfferStatus {
   ACCEPTED
   DECLINED
   EXPIRED
+}
+
+// One "can you supply this order?" sent to one vendor, the same idea as
+// RiderOffer. Unlike a rider, a shop can have several offers open at
+// once, so there's no OFFERED status on the vendor.
+model VendorOffer {
+  id String @id @default(uuid())
+
+  orderId String @map("order_id")
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  vendorId String @map("vendor_id")
+  vendor   Vendor @relation(fields: [vendorId], references: [id])
+
+  status OfferStatus @default(PENDING)
+
+  // 60 seconds after it was sent; the sweep expires it after that
+  expiresAt DateTime @map("expires_at")
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+  respondedAt DateTime? @map("responded_at")
+
+  // A vendor is asked about a given order at most once
+  @@unique([orderId, vendorId])
+  @@index([status, expiresAt])
+  @@map("vendor_offers")
 }
