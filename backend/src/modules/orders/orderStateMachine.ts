@@ -23,10 +23,12 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, Transition[]> = {
         { to: "DISPATCHING", manual: false },
         { to: "NO_VENDOR", manual: false },
     ],
-    // Nobody could supply it: an admin asks the vendors again (after
-    // phoning one) or refunds
+    // Nobody could supply it: an admin phones a shop and gives it the
+    // order (POST /orders/:orderId/assign-vendor), or refunds. No way
+    // back to AWAITING_VENDOR: every nearby shop was already asked, so
+    // the order would sit there with nobody to offer it to.
     NO_VENDOR: [
-        { to: "AWAITING_VENDOR", manual: true },
+        { to: "DISPATCHING", manual: true },
         { to: "REFUNDED", manual: true },
     ],
     DISPATCHING: [

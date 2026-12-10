@@ -37,3 +37,8 @@ export const confirmDeliverySchema = z.object({
 export const assignRiderSchema = z.object({
     riderId: z.uuid(),
 });
+
+// POST /orders/:orderId/assign-vendor (admin): the shop an admin phoned
+export const assignVendorSchema = z.object({
+    vendorId: z.uuid(),
+});
