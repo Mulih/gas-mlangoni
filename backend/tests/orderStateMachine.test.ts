@@ -41,6 +41,13 @@ describe("order state machine", () => {
         expect(() => assertValidTransition("DISPATCHING", "REFUNDED")).toThrow();
     });
 
+    it("rescues a NO_VENDOR order only by hand: a shop assigned, or a refund", () => {
+        expect(assertValidTransition("NO_VENDOR", "DISPATCHING").manual).toBe(true);
+        expect(assertValidTransition("NO_VENDOR", "REFUNDED").manual).toBe(true);
+        // Back to AWAITING_VENDOR would leave it with no shop to ask
+        expect(() => assertValidTransition("NO_VENDOR", "AWAITING_VENDOR")).toThrow(InvalidOrderTransitionError);
+    });
+
     it("recognizes terminal states correctly", () => {
         expect(isTerminal("COMPLETED")).toBe(true);
         expect(isTerminal("CANCELLED")).toBe(true);

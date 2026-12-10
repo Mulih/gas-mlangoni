@@ -1,7 +1,7 @@
 import { z, type ZodType } from "zod";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "../auth/authSchemas";
 import { updateCustomerSchema, createAddressSchema } from "../customers/customersSchema";
-import { assignRiderSchema, createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
+import { assignRiderSchema, assignVendorSchema, createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema } from "../orders/ordersSchemas";
 import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema } from "../riders/ridersSchemas";
 import { createVendorSchema, setInventorySchema, updateVendorSchema, signUpVendorSchema, updateOwnVendorSchema } from "../vendors/vendorsSchemas";
 import { setCylinderPriceSchema } from "../cylinderPrices/cylinderPricesSchema";
@@ -131,6 +131,8 @@ export const operations: Operation[] = [
         responses: { 200: "The order", 400: "Move not allowed", 404: "No such order" } },
     { method: "post", path: "/orders/:orderId/assign", tag: "Admin", summary: "Give a DISPATCH_TIMEOUT order to a rider by hand", caller: "admin", body: assignRiderSchema,
         responses: { 200: "The order, now ASSIGNED (the rider collects from the vendor)", 400: "Order not in DISPATCH_TIMEOUT, or rider_not_approved", 404: "No such order or rider", 409: "rider_busy: on a job or answering an offer" } },
+    { method: "post", path: "/orders/:orderId/assign-vendor", tag: "Admin", summary: "Give a NO_VENDOR order to a shop by hand; riders are then asked", caller: "admin", body: assignVendorSchema,
+        responses: { 200: "The order, now DISPATCHING with that vendor (one cylinder reserved)", 400: "Order not in NO_VENDOR, vendor_not_verified or vendor_no_location", 404: "No such order or vendor", 409: "out_of_stock, or order_changed (refunded or assigned meanwhile)" } },
     { method: "post", path: "/orders/:orderId/debug-dispatch", tag: "Admin", summary: "Ask riders again for a DISPATCH_TIMEOUT order", caller: "admin",
         responses: { 200: "{ ok: true }", 400: "not_dispatch_timeout" } },
 

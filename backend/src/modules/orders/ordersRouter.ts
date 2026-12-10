@@ -5,11 +5,11 @@ import { requireRole, requireAdmin } from "../../middleware/roleAuth";
 import { assertValidTransition, InvalidOrderTransitionError } from "./orderStateMachine";
 // import { initiateStkPush } from "../payments/darajaClient";
 import { startStkPush } from "../payments/paymentProvider";
-import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema, assignRiderSchema } from "./ordersSchemas";
+import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema, assignRiderSchema, assignVendorSchema } from "./ordersSchemas";
 import { resolveOrderPricing, OrderPricingError, DELIVERY_FEE, NEW_CYLINDER_SURCHARGE } from "./orderPricing";
 import { newDeliveryCode } from "./deliveryCode";
-import { nearestVendorWithStock } from "../matching/matching";
-import { dispatchOrder } from "./dispatch";
+import { nearestVendorWithStock, reserveCylinder } from "../matching/matching";
+import { dispatchOrder, offerNextRider } from "./dispatch";
 import { notifyOrder } from "../realtime/realtime";
 
 
@@ -251,6 +251,52 @@ ordersRouter.post<{ orderId: string }>("/orders/:orderId/assign", requireAdmin, 
     // The rider's app shows the job, the customer's shows the rider
     notifyOrder(orderId);
     res.json(result);
+});
+
+// Thrown inside the assign-vendor transaction to undo it
+class OrderChanged extends Error {}
+
+// POST /orders/:orderId/assign-vendor - admin only: no shop accepted the
+// offers (NO_VENDOR), so an admin phones one and gives it the order by
+// hand, even a shop that declined earlier. Then riders are asked, as
+// when a shop accepts in the app.
+ordersRouter.post<{ orderId: string }>("/orders/:orderId/assign-vendor", requireAdmin, validate(assignVendorSchema), async (req, res) => {
+    const { orderId } = req.params;
+    const { vendorId } = req.body;
+
+    const order = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true, brand: true, size: true } });
+    if (!order) return res.status(404).json({ error: "order not found" });
+    if (order.status !== "NO_VENDOR") {
+        return res.status(400).json({ error: `Cannot assign a vendor to an order in status ${order.status}` });
+    }
+    const vendor = await prisma.vendor.findUnique({ where: { id: vendorId }, select: { permitStatus: true, lat: true } });
+    if (!vendor) return res.status(404).json({ error: "vendor not found" });
+    if (vendor.permitStatus !== "VERIFIED") return res.status(400).json({ error: "vendor_not_verified" });
+    // Riders are ranked by distance to the shop, so it must be on the map.
+    // It needn't be open: the admin has just spoken to them.
+    if (vendor.lat === null) return res.status(400).json({ error: "vendor_no_location" });
+
+    assertValidTransition("NO_VENDOR", "DISPATCHING");
+    // The cylinder and the order change together or not at all
+    const result = await prisma.$transaction(async (tx) => {
+        if (!(await reserveCylinder({ vendorId, brand: order.brand, size: order.size }, tx))) return "out_of_stock" as const;
+        const moved = await tx.order.updateMany({
+            where: { id: orderId, status: "NO_VENDOR" },
+            data: { status: "DISPATCHING", vendorId },
+        });
+        // Refunded or assigned by another admin meanwhile: undo the reservation too
+        if (moved.count === 0) throw new OrderChanged();
+        return "ok" as const;
+    }).catch((err: unknown) => {
+        if (err instanceof OrderChanged) return "order_changed" as const;
+        throw err;
+    });
+    if (result !== "ok") return res.status(409).json({ error: result });
+
+    // The customer sees "Finding a rider", the shop sees the order
+    notifyOrder(orderId);
+    await offerNextRider(orderId);
+    res.json(await prisma.order.findUnique({ where: { id: orderId } }));
 });
 
 ordersRouter.patch<{ orderId: string }>("/orders/:orderId/cancel", requireCustomer, async (req, res) => {
