@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import { useCustomer } from "../context/CustomerContext";
 import { authErrorMessage } from "../auth/errors";
 import { OtpInput, OTP_LENGTH } from "../components/OtpInput";
-import { colors } from "../theme/colors";
+import { dark } from "../theme/dark";
 import { spacing } from "../theme/spacing";
 import { fonts, type } from "../theme/typography";
 
@@ -64,22 +66,29 @@ export function VerifyCodeScreen({ route, navigation }: Props) {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <StatusBar style="light" />
             <View style={styles.content}>
-                <Text style={styles.title} accessibilityRole="header">Enter the code</Text>
-                <Text style={styles.body}>
-                    We sent a 6-digit code to{" "}
-                    <Text style={styles.phone}>{formatPhone(phone)}</Text>.{" "}
+                {/* Back to the phone screen, which still has the number typed */}
+                <Pressable onPress={() => navigation.goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+                    <Ionicons name="arrow-back" size={24} color={dark.text} />
+                </Pressable>
+
+                <Text style={styles.title} accessibilityRole="header">Enter the code we sent you.</Text>
+                <View style={styles.numberRow}>
+                    <Text style={styles.body}>
+                        Sent by SMS to <Text style={styles.phone}>{formatPhone(phone)}</Text>
+                    </Text>
                     <Text style={styles.link} accessibilityRole="link" onPress={() => navigation.goBack()}>
                         Change
                     </Text>
-                </Text>
+                </View>
 
                 <OtpInput value={code} onChange={handleChange} disabled={busy} hasError={!!error} />
 
                 {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
 
                 {busy ? (
-                    <ActivityIndicator color={colors.primary} style={styles.footer} />
+                    <ActivityIndicator color={dark.text} style={styles.footer} />
                 ) : secondsLeft > 0 ? (
                     <Text style={[styles.footer, styles.muted]}>Resend code in {secondsLeft}s</Text>
                 ) : (
@@ -93,13 +102,15 @@ export function VerifyCodeScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.white },
-    content: { flex: 1, paddingHorizontal: spacing[6], paddingTop: spacing[10] },
-    title: { ...type.title, color: colors.textPrimary, marginBottom: spacing[2] },
-    body: { ...type.body, color: colors.textSecondary, marginBottom: spacing[6] },
-    phone: { fontFamily: fonts.semiBold, color: colors.textPrimary },
-    link: { fontFamily: fonts.bold, color: colors.primary },
-    error: { ...type.label, color: colors.error, marginTop: spacing[4] },
+    safeArea: { flex: 1, backgroundColor: dark.page },
+    content: { flex: 1, paddingHorizontal: spacing[6], paddingTop: spacing[3] },
+    back: { width: 44, height: 44, justifyContent: "center", marginLeft: -spacing[1], marginBottom: spacing[6] },
+    title: { fontFamily: fonts.extraBold, fontSize: 32, lineHeight: 36, letterSpacing: -0.8, color: dark.text },
+    numberRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[3], marginTop: spacing[3], marginBottom: spacing[7] },
+    body: { ...type.body, fontSize: 16, lineHeight: 24, color: dark.textDim, flex: 1 },
+    phone: { fontFamily: fonts.semiBold, color: dark.text },
+    link: { fontFamily: fonts.bold, fontSize: 15, color: dark.text, textDecorationLine: "underline" },
+    error: { ...type.label, color: dark.error, marginTop: spacing[4] },
     footer: { marginTop: spacing[6], alignSelf: "flex-start" },
-    muted: { ...type.body, color: colors.textSecondary },
+    muted: { ...type.body, fontSize: 15, color: dark.textDim },
 });
