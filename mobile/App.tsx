@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { CustomerProvider, useCustomer } from "./src/context/CustomerContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { SignInScreen } from "./src/screens/SignInScreen";
+import { AddPhoneScreen } from "./src/screens/AddPhoneScreen";
 import { VerifyCodeScreen } from "./src/screens/VerifyCodeScreen";
 import { NameScreen } from "./src/screens/NameScreen";
 import { OrderScreen } from "./src/screens/OrderScreen";
@@ -33,10 +34,11 @@ function Navigation() {
       {/* Screens have no header by default; the ones that want one switch it on below. */}
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!customer ? (
-          // Logged out: onboarding, then phone number, then the SMS code.
+          // Logged out: onboarding, then phone number (or Google, then phone number), then the SMS code.
           <>
             <Stack.Screen name="Onboarding" component={OnboardingScreen} />
             <Stack.Screen name="SignIn" component={SignInScreen} />
+            <Stack.Screen name="AddPhone" component={AddPhoneScreen} />
             <Stack.Screen name="VerifyCode" component={VerifyCodeScreen} />
           </>
         ) : !customer.name ? (

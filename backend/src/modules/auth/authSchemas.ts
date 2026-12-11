@@ -3,7 +3,7 @@ import { z } from "zod";
 // Body for POST /auth/google
 export const googleSignInSchema = z.object({
     idToken: z.string().min(1, "idToken is required"),  // the token the app got from google
-    role: z.enum(["rider", "vendor", "admin"]),   // which app is signing in
+    role: z.enum(["customer", "rider", "vendor", "admin"]),   // which app is signing in
 });
 
 // Body for POST /auth/otp/request. The phone is normalised in the route, so it can

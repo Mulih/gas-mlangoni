@@ -4,7 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { googleSignInSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "./authSchemas";
 import { verifyGoogleIdToken, InvalidGoogleTokenError } from "./googleVerifier";
-import { signSignupToken, signAdminToken, ADMIN_TOKEN_SECONDS } from "./tokens";
+import { signSignupToken, signAdminToken, verifyRoleToken, ADMIN_TOKEN_SECONDS } from "./tokens";
 import { isAdminEmail } from "./adminEmails";
 import { riderProfileSelect } from "../riders/riderProfile";
 import { vendorProfileSelect } from "../vendors/vendorProfile";
@@ -66,6 +66,25 @@ authRouter.post("/google", validate(googleSignInSchema), async (req, res) => {
         });
     }
 
+    if (role === "customer") {
+        // A customer who has used Google before is signed straight in. A new
+        // one gets a sign-up token, which POST /auth/otp/verify takes along
+        // with the SMS code: every customer needs a verified phone, because
+        // orders and M-Pesa payments run on it.
+        const customer = await prisma.customer.findUnique({
+            where: { googleId: identity.googleId },
+            select: customerSelect,
+        });
+        if (customer) {
+            const tokens = await createSession(prisma, { userType: "CUSTOMER", userId: customer.id });
+            return res.json({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, customer });
+        }
+        return res.json({
+            signupToken: signSignupToken({ sub: identity.googleId, email: identity.email }),
+            customer: null,
+        });
+    }
+
     if (role === "vendor") {
         // Same as riders below: a known vendor gets a session, a new one
         // a sign-up token for POST /vendors/me
@@ -118,24 +137,56 @@ authRouter.post("/otp/request", otpIpLimiter, validate(otpRequestSchema), async 
     }
 });
 
+// Thrown inside the verify transaction when the Google account and the
+// phone belong to different customers; undoes the transaction, so the
+// SMS code isn't used up and the customer can try another number
+class GoogleConflict extends Error {}
+
+// The optional Google sign-up token on POST /auth/otp/verify:
+// null = none sent, "invalid" = sent but forged, expired or the wrong kind
+function googleSignup(header: string | undefined): { googleId: string; email?: string } | null | "invalid" {
+    if (!header) return null;
+    if (!header.startsWith("Bearer ")) return "invalid";
+    try {
+        const token = verifyRoleToken(header.slice(7));
+        if (token.role !== "google" || !token.sub) return "invalid";
+        return { googleId: token.sub, email: token.email };
+    } catch {
+        return "invalid";
+    }
+}
+
 // POST /auth/otp/verify: a correct code signs the customer in, creating their account
 // on first sign-in. customer.name === null tells the app to ask "What should we call you?".
+// With a Google sign-up token (Authorization: Bearer, from POST /auth/google) the
+// Google account is attached to the customer, so next time Google alone signs them in.
 authRouter.post("/otp/verify", validate(otpVerifySchema), async (req, res) => {
     const phone = normalisePhone(req.body.phone);
     if (!phone) return res.status(400).json({ error: "invalid_phone" });
+
+    const google = googleSignup(req.headers.authorization);
+    if (google === "invalid") return res.status(401).json({ error: "invalid_signup_token" });
 
     try {
         const { challengeId } = await verifyOtp(phone, "SIGN_IN", req.body.code);
 
         // Using the code, finding/creating the customer and opening the session commit together
         const result = await prisma.$transaction(async (tx) => {
+            if (google) {
+                // One Google account per customer, and one customer per Google account
+                const byPhone = await tx.customer.findUnique({ where: { phone }, select: { id: true, googleId: true } });
+                if (byPhone?.googleId && byPhone.googleId !== google.googleId) throw new GoogleConflict();
+                const byGoogle = await tx.customer.findUnique({ where: { googleId: google.googleId }, select: { id: true } });
+                if (byGoogle && byGoogle.id !== byPhone?.id) throw new GoogleConflict();
+            }
             await consumeOtp(tx, challengeId);
             const now = new Date();
+            const googleFields = google ? { googleId: google.googleId, email: google.email } : {};
             // upsert: two first sign-ins racing can't create two customers for one phone
             let customer = await tx.customer.upsert({
                 where: { phone },
-                create: { phone, phoneVerifiedAt: now },
-                update: {},
+                create: { phone, phoneVerifiedAt: now, ...googleFields },
+                update: googleFields,
                 select: { ...customerSelect, phoneVerifiedAt: true },
             });
             if (!customer.phoneVerifiedAt) {
@@ -153,6 +204,7 @@ authRouter.post("/otp/verify", validate(otpVerifySchema), async (req, res) => {
         res.json(result);
     } catch (err) {
         if (err instanceof OtpError) return sendOtpError(res, err);
+        if (err instanceof GoogleConflict) return res.status(409).json({ error: "google_conflict" });
         throw err;
     }
 });

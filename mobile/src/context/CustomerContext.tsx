@@ -3,6 +3,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { api, ApiError, setAuthToken, setRefreshHandler } from "../api/client";
 import { getStoredRefreshToken, storeRefreshToken, clearStoredRefreshToken } from "../auth/tokenStorage";
 import { startLive, stopLive } from "../live/liveSocket";
+import { GoogleSignin } from "@react-native-google-signin/google-signin";   // the native Google account picker
+import { GOOGLE_WEB_CLIENT_ID } from "../config/env";
 
 // The customer as the backend returns it. name is null until they answer "What should we call you?".
 export interface Customer {
@@ -15,14 +17,34 @@ export interface Customer {
 // What sign-in and refresh give back
 interface Tokens { accessToken: string; refreshToken: string }
 
+// A Google account that hasn't been used here before. It only becomes a
+// customer once a phone number is verified (orders and M-Pesa run on it).
+export interface GoogleSignup {
+    signupToken: string;      // 15 minutes; sent along with the SMS code
+    email: string;
+    name: string | null;      // from Google, saved as the customer's name if they have none yet
+}
+
+// What "Continue with Google" ends in
+export type GoogleResult =
+    | { kind: "signedIn" }                         // a returning customer: the app is open
+    | { kind: "needsPhone"; signup: GoogleSignup } // new: show "Add your phone number"
+    | { kind: "cancelled" };                       // closed Google's account picker
+
 interface CustomerContextValue {
     customer: Customer | null;
     isLoading: boolean;
     requestCode: (phone: string) => Promise<number>;             // texts a code; returns seconds until a resend is allowed
-    verifyCode: (phone: string, code: string) => Promise<void>;  // a correct code signs the customer in
+    // A correct code signs the customer in; with a Google sign-up, it also attaches that Google account
+    verifyCode: (phone: string, code: string, google?: GoogleSignup) => Promise<void>;
+    signInWithGoogle: () => Promise<GoogleResult>;
     saveName: (name: string) => Promise<void>;
     logout: () => Promise<void>;
 }
+
+// Tell the library which Google project this app belongs to. Without webClientId,
+// Android returns no ID token. Runs once, when this file is first imported.
+GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
 
 const CustomerContext = createContext<CustomerContextValue | undefined>(undefined);
 // The profile (no secrets) is cached in plain storage so the app can still open with no signal.
@@ -102,11 +124,49 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     return res.retryAfterSec;
   }
 
-  async function verifyCode(phone: string, code: string) {
-    const res = await api.post<Tokens & { customer: Customer }>("/auth/otp/verify", { phone, code });
-    await storeRefreshToken(res.refreshToken);
-    setAuthToken(res.accessToken);
-    await setCustomer(res.customer);   // this flips the app from the sign-in screens to the main app
+  // A session from the server: keep the refresh token encrypted, the access token in memory
+  async function startSession(tokens: Tokens) {
+    await storeRefreshToken(tokens.refreshToken);
+    setAuthToken(tokens.accessToken);
+  }
+
+  async function verifyCode(phone: string, code: string, google?: GoogleSignup) {
+    // The Google sign-up token goes in the Authorization header, where the server looks for it
+    const res = await api.post<Tokens & { customer: Customer }>(
+      "/auth/otp/verify",
+      { phone, code },
+      google ? { Authorization: `Bearer ${google.signupToken}` } : undefined,
+    );
+    await startSession(res);
+    let signedIn = res.customer;
+    // A new customer who came through Google: use their Google name instead of
+    // asking for it. Best effort: if this fails, the name screen asks as usual.
+    if (!signedIn.name && google?.name) {
+      signedIn = await api.patch<Customer>("/customers/me", { name: google.name }).catch(() => signedIn);
+    }
+    await setCustomer(signedIn);   // this flips the app from the sign-in screens to the main app
+  }
+
+  // Continue with Google -> our backend -> either signed in, or "add your phone".
+  // Throws on failure (Google's error, our server's refusal, or no connection) for the screen to explain.
+  async function signInWithGoogle(): Promise<GoogleResult> {
+    await GoogleSignin.hasPlayServices();                  // Android: Google Play services must be available
+    const result = await GoogleSignin.signIn();            // opens Google's account picker
+    if (result.type !== "success") return { kind: "cancelled" };
+    const idToken = result.data.idToken;
+    if (!idToken) throw new Error("NO_ID_TOKEN");          // usually means webClientId is wrong
+
+    const res = await api.post<(Tokens & { customer: Customer }) | { customer: null; signupToken: string }>(
+      "/auth/google",
+      { idToken, role: "customer" },
+    );
+    if (res.customer) {
+      await startSession(res as Tokens & { customer: Customer });
+      await setCustomer(res.customer);
+      return { kind: "signedIn" };
+    }
+    const { signupToken } = res as { signupToken: string };
+    return { kind: "needsPhone", signup: { signupToken, email: result.data.user.email, name: result.data.user.name } };
   }
 
   async function saveName(name: string) {
@@ -118,11 +178,13 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     // Tell the server to end the session, so the token can't be used again.
     // Best effort: with no signal we still log out on this phone.
     if (refreshToken) await api.post("/auth/logout", { refreshToken }).catch(() => undefined);
+    // Forget the Google account choice too, so the picker shows next time
+    await GoogleSignin.signOut().catch(() => undefined);
     await clearSession();
   }
 
   return (
-    <CustomerContext.Provider value={{ customer, isLoading, requestCode, verifyCode, saveName, logout }}>
+    <CustomerContext.Provider value={{ customer, isLoading, requestCode, verifyCode, signInWithGoogle, saveName, logout }}>
       {children}
     </CustomerContext.Provider>
   );

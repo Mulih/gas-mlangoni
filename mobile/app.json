@@ -1,13 +1,14 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "Gas Mlangoni",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "ke.co.gasmlangoni.customer"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,14 +17,27 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "ke.co.gasmlangoni.customer"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.256152910701-8ctescc9ikste2hdajh7qiqi55s1jdm4"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gas Mlangoni uses your location to find your delivery address and the shops near you."
+        }
+      ]
     ],
     "extra": {
       "eas": {

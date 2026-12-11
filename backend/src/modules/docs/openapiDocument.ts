@@ -31,10 +31,10 @@ export const operations: Operation[] = [
     // ---- Sign-in and sessions ----
     { method: "post", path: "/auth/otp/request", tag: "Auth", summary: "Text a 6-digit code", caller: "public", body: otpRequestSchema,
         responses: { 202: "Code sent: { retryAfterSec }", 400: "invalid_phone", 429: "rate_limited, with retryAfterSec", 502: "sms_failed" } },
-    { method: "post", path: "/auth/otp/verify", tag: "Auth", summary: "Customer sign-in (creates the account on first sign-in)", caller: "public", body: otpVerifySchema,
-        responses: { 200: "{ accessToken, refreshToken, customer }", 400: "invalid_phone, invalid_code (with attemptsLeft) or code_expired", 429: "too_many_attempts" } },
-    { method: "post", path: "/auth/google", tag: "Auth", summary: "Rider or vendor sign-in or sign-up start; admin sign-in", caller: "public", body: googleSignInSchema,
-        responses: { 200: "Rider: { accessToken, refreshToken, rider } or { signupToken, rider: null }. Vendor: the same with vendor. Admin: { accessToken, expiresInSec, admin }", 401: "Google couldn't verify the token", 403: "not_admin" } },
+    { method: "post", path: "/auth/otp/verify", tag: "Auth", summary: "Customer sign-in (creates the account on first sign-in). Optional Authorization: Bearer <Google sign-up token> attaches that Google account", caller: "public", body: otpVerifySchema,
+        responses: { 200: "{ accessToken, refreshToken, customer }", 400: "invalid_phone, invalid_code (with attemptsLeft) or code_expired", 401: "invalid_signup_token", 409: "google_conflict: the phone or the Google account already belongs to another customer (the code is not used up)", 429: "too_many_attempts" } },
+    { method: "post", path: "/auth/google", tag: "Auth", summary: "Customer, rider or vendor sign-in or sign-up start; admin sign-in", caller: "public", body: googleSignInSchema,
+        responses: { 200: "Customer, rider or vendor: { accessToken, refreshToken, customer|rider|vendor } or { signupToken, customer|rider|vendor: null } (a new customer sends the sign-up token with POST /auth/otp/verify). Admin: { accessToken, expiresInSec, admin }", 401: "Google couldn't verify the token", 403: "not_admin" } },
     { method: "post", path: "/auth/refresh", tag: "Auth", summary: "New access + refresh pair (each refresh token works once)", caller: "public", body: refreshSchema,
         responses: { 200: "{ accessToken, refreshToken }", 401: "invalid_refresh or refresh_reused" } },
     { method: "post", path: "/auth/logout", tag: "Auth", summary: "End this device's session", caller: "public", body: refreshSchema,
@@ -168,7 +168,7 @@ const callerNote: Record<Caller, string> = {
     approvedRider: "Rider access token; PENDING or SUSPENDED riders get 403.",
     vendor: "Vendor access token, any permit status.",
     verifiedVendor: "Vendor access token; vendors whose permit isn't VERIFIED get 403.",
-    signup: "Sign-up token from POST /auth/google (rider or vendor).",
+    signup: "Sign-up token from POST /auth/google (customer, rider or vendor).",
     admin: "Admin token from POST /auth/google, or the x-admin-key header.",
     daraja: "Called by Safaricom; the secret at the end of the URL is the proof.",
 };
