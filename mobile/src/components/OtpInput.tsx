@@ -1,5 +1,5 @@
 import { View, Text, TextInput, StyleSheet } from "react-native";
-import { colors } from "../theme/colors";
+import { dark } from "../theme/dark";
 import { radius } from "../theme/radius";
 import { spacing } from "../theme/spacing";
 import { fonts } from "../theme/typography";
@@ -48,22 +48,23 @@ export function OtpInput({ value, onChange, disabled, hasError }: Props) {
     );
 }
 
+// Drawn for the dark sign-in screens (theme/dark.ts)
 const styles = StyleSheet.create({
     row: { flexDirection: "row", gap: spacing[2] },
     // flex: 1 shares the row equally, so six cells fit any phone width
     cell: {
         flex: 1,
-        height: 56,
+        height: 60,
         borderWidth: 1,
-        borderColor: colors.borderLight,
+        borderColor: dark.fieldLine,
         borderRadius: radius.md,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: colors.white,
+        backgroundColor: dark.field,
     },
-    cellActive: { borderColor: colors.textPrimary, borderWidth: 2 },
-    cellError: { borderColor: colors.error },
-    digit: { fontFamily: fonts.bold, fontSize: 22, color: colors.textPrimary },
+    cellActive: { borderColor: dark.text, borderWidth: 2 },
+    cellError: { borderColor: dark.error },
+    digit: { fontFamily: fonts.bold, fontSize: 24, color: dark.text },
     // Covers the whole row, so a tap anywhere opens the keyboard. Invisible, not removed:
     // it still has to receive touches and typing.
     hiddenInput: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
