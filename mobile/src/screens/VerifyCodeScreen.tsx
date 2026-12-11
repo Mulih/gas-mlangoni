@@ -20,7 +20,7 @@ function formatPhone(phone: string): string {
 }
 
 export function VerifyCodeScreen({ route, navigation }: Props) {
-    const { phone } = route.params;
+    const { phone, google } = route.params;   // google: set when the customer came through "Continue with Google"
     const { verifyCode, requestCode } = useCustomer();
     const [code, setCode] = useState("");
     const [busy, setBusy] = useState(false);                       // true while the code is being checked
@@ -40,7 +40,7 @@ export function VerifyCodeScreen({ route, navigation }: Props) {
         setError(null);
         try {
             // Success swaps the whole navigator to the signed-in app, so there's nothing to do after this.
-            await verifyCode(phone, fullCode);
+            await verifyCode(phone, fullCode, google);
         } catch (err) {
             setError(authErrorMessage(err));
             setCode("");       // start again with empty boxes

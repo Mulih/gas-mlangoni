@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-    View, Text, TextInput, Image, Pressable, StyleSheet, Alert, ScrollView,
+    View, Text, Image, Pressable, StyleSheet, Alert, ScrollView,
     KeyboardAvoidingView, Platform, ActivityIndicator, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";   // room for the status bar and home bar
@@ -11,6 +11,9 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import { useCustomer } from "../context/CustomerContext";
 import { authErrorMessage } from "../auth/errors";
+import { ApiError } from "../api/client";
+import { isErrorWithCode } from "@react-native-google-signin/google-signin";   // tells Google's errors apart from ours
+import { PhoneField, toKenyanPhone, PHONE_HINT } from "../components/PhoneField";
 import { colors } from "../theme/colors";
 import { dark } from "../theme/dark";
 import { radius } from "../theme/radius";
@@ -22,39 +25,52 @@ type Props = NativeStackScreenProps<RootStackParamList, "SignIn">;
 // The shared dark sign-in colours (the same as the rider and vendor sign-in)
 const PAGE = dark.page;
 const TEXT_DIM = dark.textDim;
-const FIELD = dark.field;
-const FIELD_LINE = dark.fieldLine;
 const ERROR_ON_DARK = dark.error;
+
+const GOOGLE_FAILED = "Couldn't sign in with Google. Try again.";
+const NO_CONNECTION = "No connection. Check your internet and try again.";
 
 // Stand-in for the parts that aren't built yet
 function comingSoon(title: string) {
     Alert.alert(title, "This is coming soon.");
 }
 
-// Turns whatever was typed ("0712 345 678", "712345678", "+254712345678") into +254XXXXXXXXX,
-// or null if it isn't a Kenyan mobile number. The server checks again; this just saves a round trip.
-function toKenyanPhone(input: string): string | null {
-    const digits = input.replace(/\D/g, "").replace(/^(254|0)/, "");
-    return /^[17]\d{8}$/.test(digits) ? `+254${digits}` : null;
-}
-
 export function SignInScreen({ navigation }: Props) {
-    const { requestCode } = useCustomer();
+    const { requestCode, signInWithGoogle } = useCustomer();
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const [phone, setPhone] = useState("");
-    const [focused, setFocused] = useState(false);              // brightens the field's border while typing
-    const [busy, setBusy] = useState(false);                    // true while the SMS is being requested
+    const [busy, setBusy] = useState<"phone" | "google" | null>(null);   // which button is working, so neither can be tapped twice
     const [error, setError] = useState<string | null>(null);
     const photoHeight = width * 0.86;
+
+    async function handleGoogle() {
+        setBusy("google");
+        setError(null);
+        try {
+            const result = await signInWithGoogle();
+            // A returning customer is in: the app has already switched screens.
+            // A new one adds a phone number first.
+            if (result.kind === "needsPhone") navigation.navigate("AddPhone", { google: result.signup });
+        } catch (err) {
+            const googleProblem =
+                isErrorWithCode(err) ||                                   // Google's sign-in failed (e.g. DEVELOPER_ERROR)
+                err instanceof ApiError ||                                // our backend refused the token
+                (err instanceof Error && err.message === "NO_ID_TOKEN");  // Google gave no token
+            if (googleProblem) console.warn("Google sign-in failed:", err); // the details for you, in the Metro log
+            setError(googleProblem ? GOOGLE_FAILED : NO_CONNECTION);
+        } finally {
+            setBusy(null);
+        }
+    }
 
     async function handleContinue() {
         const fullPhone = toKenyanPhone(phone);
         if (!fullPhone) {
-            setError("Enter a valid Safaricom or Airtel number, like 712 345 678.");
+            setError(PHONE_HINT);
             return;
         }
-        setBusy(true);
+        setBusy("phone");
         setError(null);
         try {
             const retryAfterSec = await requestCode(fullPhone);
@@ -62,7 +78,7 @@ export function SignInScreen({ navigation }: Props) {
         } catch (err) {
             setError(authErrorMessage(err));
         } finally {
-            setBusy(false);
+            setBusy(null);
         }
     }
 
@@ -101,28 +117,16 @@ export function SignInScreen({ navigation }: Props) {
                         <Text style={styles.title} accessibilityRole="header">Gas at your door, weighed in front of you.</Text>
                         <Text style={styles.lead}>Enter your phone number. We'll text you a code to sign in.</Text>
 
-                        <View style={[styles.phoneRow, focused && styles.phoneRowFocused, !!error && styles.phoneRowError]}>
-                            <Text style={styles.prefix}>+254</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="712 345 678"
-                                placeholderTextColor={dark.placeholder}
-                                keyboardType="phone-pad"
-                                textContentType="telephoneNumber"
-                                autoComplete="tel"
-                                value={phone}
-                                onChangeText={(text) => {
-                                    setPhone(text);
-                                    if (error) setError(null);          // typing again clears the old message
-                                }}
-                                onFocus={() => setFocused(true)}
-                                onBlur={() => setFocused(false)}
-                                onSubmitEditing={handleContinue}
-                                editable={!busy}
-                                accessibilityLabel="Phone number"
-                                selectionColor={colors.white}
-                            />
-                        </View>
+                        <PhoneField
+                            value={phone}
+                            onChange={(text) => {
+                                setPhone(text);
+                                if (error) setError(null);          // typing again clears the old message
+                            }}
+                            onSubmit={handleContinue}
+                            disabled={busy !== null}
+                            hasError={!!error}
+                        />
 
                         {/* announced by screen readers when it appears */}
                         {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
@@ -131,13 +135,13 @@ export function SignInScreen({ navigation }: Props) {
                             the one bright thing on the page */}
                         <Pressable
                             onPress={handleContinue}
-                            disabled={busy}
+                            disabled={busy !== null}
                             accessibilityRole="button"
                             accessibilityLabel="Continue"
-                            accessibilityState={{ disabled: busy }}
-                            style={({ pressed }) => [styles.primary, pressed && styles.pressed, busy && styles.dimmed]}
+                            accessibilityState={{ disabled: busy !== null }}
+                            style={({ pressed }) => [styles.primary, pressed && styles.pressed, busy !== null && styles.dimmed]}
                         >
-                            {busy ? <ActivityIndicator color={colors.black} /> : <Text style={styles.primaryText}>Continue</Text>}
+                            {busy === "phone" ? <ActivityIndicator color={colors.black} /> : <Text style={styles.primaryText}>Continue</Text>}
                         </Pressable>
 
                         <View style={styles.dividerRow}>
@@ -147,16 +151,23 @@ export function SignInScreen({ navigation }: Props) {
                         </View>
 
                         {/* Google's dark button style (dark fill, grey border, white text), so it
-                            doesn't compete with Continue. Stubbed until customer Google sign-in is built. */}
+                            doesn't compete with Continue */}
                         <Pressable
-                            onPress={() => comingSoon("Continue with Google")}
-                            disabled={busy}
+                            onPress={handleGoogle}
+                            disabled={busy !== null}
                             accessibilityRole="button"
                             accessibilityLabel="Continue with Google"
-                            style={({ pressed }) => [styles.google, pressed && styles.pressed]}
+                            accessibilityState={{ disabled: busy !== null }}
+                            style={({ pressed }) => [styles.google, pressed && styles.pressed, busy === "phone" && styles.dimmed]}
                         >
-                            <Ionicons name="logo-google" size={20} color={colors.white} />
-                            <Text style={styles.googleText}>Continue with Google</Text>
+                            {busy === "google" ? (
+                                <ActivityIndicator color={colors.white} />
+                            ) : (
+                                <>
+                                    <Ionicons name="logo-google" size={20} color={colors.white} />
+                                    <Text style={styles.googleText}>Continue with Google</Text>
+                                </>
+                            )}
                         </Pressable>
 
                         <Text style={styles.terms}>
@@ -184,12 +195,6 @@ const styles = StyleSheet.create({
     title: { fontFamily: fonts.extraBold, fontSize: 32, lineHeight: 36, letterSpacing: -0.8, color: colors.white },
     lead: { ...type.body, fontSize: 16, lineHeight: 24, color: TEXT_DIM, marginTop: spacing[3], marginBottom: spacing[6] },
 
-    phoneRow: { flexDirection: "row", alignItems: "center", minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: FIELD_LINE, backgroundColor: FIELD, overflow: "hidden" },
-    phoneRowFocused: { borderColor: colors.white },
-    phoneRowError: { borderColor: ERROR_ON_DARK },
-    prefix: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.white, paddingLeft: spacing[4], paddingRight: spacing[3], borderRightWidth: 1, borderRightColor: FIELD_LINE, alignSelf: "stretch", textAlignVertical: "center", lineHeight: 56 },
-    // 16+ also stops iOS zooming in on focus
-    input: { flex: 1, minHeight: 56, paddingHorizontal: spacing[3], fontFamily: fonts.semiBold, fontSize: 17, letterSpacing: 0.5, color: colors.white },
     error: { ...type.label, color: ERROR_ON_DARK, marginTop: spacing[2] },
 
     primary: { minHeight: 56, borderRadius: radius.md, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", marginTop: spacing[4] },

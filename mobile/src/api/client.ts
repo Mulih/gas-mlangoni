@@ -63,7 +63,9 @@ async function request<T>(path: string, options?: RequestInit, isRetry = false):
 }
 
 export const api = {
-    post: <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) }),
+    // headers: extra ones for this call, e.g. a sign-up token instead of the signed-in token
+    post: <T>(path: string, body: unknown, headers?: Record<string, string>) =>
+        request<T>(path, { method: "POST", body: JSON.stringify(body), headers }),
     get: <T>(path: string) => request<T>(path),
     patch: <T>(path: string, body: unknown) => request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
 };

@@ -1,9 +1,9 @@
 import { it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 
-// Fake database: the sign-in route only looks riders and vendors up
+// Fake database: the sign-in route only looks customers, riders and vendors up
 vi.mock("../src/lib/prisma", () => ({
-    prisma: { rider: { findUnique: vi.fn() }, vendor: { findUnique: vi.fn() } },
+    prisma: { customer: { findUnique: vi.fn() }, rider: { findUnique: vi.fn() }, vendor: { findUnique: vi.fn() } },
 }));
 
 // Fake the session service (it has its own tests)
@@ -27,12 +27,14 @@ import { createSession } from "../src/modules/auth/sessions";
 const verifyGoogle = vi.mocked(verifyGoogleIdToken);   // typed handles on the fakes
 const findRider = vi.mocked(prisma.rider.findUnique);
 const findVendor = vi.mocked(prisma.vendor.findUnique);
+const findCustomer = vi.mocked(prisma.customer.findUnique);
 const openSession = vi.mocked(createSession);
 
 beforeEach(() => {
     verifyGoogle.mockReset();
     findRider.mockReset();
     findVendor.mockReset();
+    findCustomer.mockReset();
     openSession.mockReset();
     openSession.mockResolvedValue({ accessToken: "acc", refreshToken: "ref", sessionId: "s-1" });
     verifyGoogle.mockResolvedValue({ googleId: "g-1", email: "a@b.co" });   // default: Google says this is g-1
@@ -84,8 +86,28 @@ it("opens a VENDOR session for a vendor who has signed up", async () => {
     expect(openSession).toHaveBeenCalledWith(expect.anything(), { userType: "VENDOR", userId: "v-1" });
 });
 
+it("signs a returning Google customer straight in", async () => {
+    const customer = { id: "c-1", phone: "+254712345678", name: "Wanjiru", email: "a@b.co" };
+    findCustomer.mockResolvedValue(customer as never);
+    const res = await signIn({ idToken: "tok", role: "customer" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ accessToken: "acc", refreshToken: "ref", customer });
+    expect(findCustomer).toHaveBeenCalledWith(expect.objectContaining({ where: { googleId: "g-1" } }));
+    expect(openSession).toHaveBeenCalledWith(expect.anything(), { userType: "CUSTOMER", userId: "c-1" });
+});
+
+it("gives a new Google customer a sign-up token and no session: the phone comes next", async () => {
+    findCustomer.mockResolvedValue(null);
+    const res = await signIn({ idToken: "tok", role: "customer" });
+    expect(res.status).toBe(200);
+    expect(res.body.customer).toBeNull();
+    expect(verifyRoleToken(res.body.signupToken)).toMatchObject({ sub: "g-1", role: "google", email: "a@b.co" });
+    expect(openSession).not.toHaveBeenCalled();
+    expect(findRider).not.toHaveBeenCalled();
+});
+
 it("rejects an unknown role with 400", async () => {
-    expect((await signIn({ idToken: "tok", role: "customer" })).status).toBe(400);
+    expect((await signIn({ idToken: "tok", role: "driver" })).status).toBe(400);
 });
 
 it("rejects a request with no idToken with 400", async () => {

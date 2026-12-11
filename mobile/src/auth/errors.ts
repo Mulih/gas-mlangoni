@@ -31,6 +31,10 @@ export function authErrorMessage(err: unknown): string {
         }
         case "sms_failed":
             return "We couldn't send the SMS. Please try again.";
+        case "google_conflict":
+            return "This number is already linked to a different Google account. Use another number, or sign in with your phone instead.";
+        case "invalid_signup_token":
+            return "Your Google sign-in timed out. Go back and continue with Google again.";
         default:
             return UNKNOWN;
     }
