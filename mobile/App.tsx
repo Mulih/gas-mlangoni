@@ -4,6 +4,8 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 // The logged-in customer, shared with every screen through context.
 import { CustomerProvider, useCustomer } from "./src/context/CustomerContext";
+// The selected delivery address, shared by Home, Place Order and the address picker.
+import { AddressProvider } from "./src/context/AddressContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { SignInScreen } from "./src/screens/SignInScreen";
 import { AddPhoneScreen } from "./src/screens/AddPhoneScreen";
@@ -13,6 +15,7 @@ import { OrderScreen } from "./src/screens/OrderScreen";
 import { PaymentScreen } from "./src/screens/PaymentScreen";
 import { TrackingScreen } from "./src/screens/TrackingScreen";
 import { WeightAuditScreen } from "./src/screens/WeightAuditScreen";   // new
+import { ChooseAddressScreen } from "./src/screens/ChooseAddressScreen";
 // The bottom-tab navigator (Home, Orders, Wallet, Profile).
 import { MainTabs } from "./src/navigation/MainTabs";
 // The "menu" of root-stack screens and the params each takes.
@@ -53,6 +56,8 @@ function Navigation() {
             <Stack.Screen name="Tracking" component={TrackingScreen} options={{ headerShown: true, title: "Track Order" }} />
             {/* New: opened from the Home quick action. */}
             <Stack.Screen name="WeightAudit" component={WeightAuditScreen} options={{ headerShown: true, title: "Weight audit" }} />
+            {/* Opened from "Delivering to" on Home; slides up because it's a quick choice, not a step forward */}
+            <Stack.Screen name="ChooseAddress" component={ChooseAddressScreen} options={{ headerShown: true, title: "Delivery address", presentation: "modal" }} />
           </>
         )}
       </Stack.Navigator>
@@ -76,7 +81,10 @@ export default function App() {
   return (
     // The provider wraps everything, so any screen can call useCustomer().
     <CustomerProvider>
-      <Navigation />
+      {/* Inside CustomerProvider: it loads the signed-in customer's addresses */}
+      <AddressProvider>
+        <Navigation />
+      </AddressProvider>
     </CustomerProvider>
   );
 }

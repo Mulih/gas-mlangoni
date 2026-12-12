@@ -4,6 +4,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import type { RootStackParamList } from "../navigation/types";
 import { AddressAutocomplete } from "../components/AddressAutocomplete";
+import { useAddresses } from "../context/AddressContext";
 import { api, ApiError } from "../api/client";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { colors } from "../theme/colors";
@@ -17,8 +18,6 @@ type Props = NativeStackScreenProps<RootStackParamList, "Order">;
 // What GET /catalogue returns: brands and sizes an open vendor near the
 // address has in stock. The server picks the vendor when the order is placed.
 interface CatalogItem { brand: string; size: string; price: string }
-interface Address { id: string; estateName: string }
-interface CustomerWithAddresses { id: string; addresses: Address[] }
 
 const DELIVERY_MODES = [
     { value: "ON_DEMAND" as const, label: "On-Demand", description: "Delivered within 25 minutes" },
@@ -31,35 +30,19 @@ const SIZE_DESCRIPTIONS: Record<string, string> = {
     "50kg": "For businesses",
 };
 
-export function OrderScreen({ navigation }: Props) {
+export function OrderScreen({ route, navigation }: Props) {
+    const preselect = route.params;   // set by "Refill now" on Home; undefined otherwise
+    // The same "Delivering to" as Home's header: changing it here changes it there too
+    const { addresses, selected, loading, error: addressError, select, add } = useAddresses();
+    const selectedAddressId = selected?.id ?? null;
     const [orderType, setOrderType] = useState<"REFILL" | "NEW_CYLINDER">("REFILL");
     const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-    const [addresses, setAddresses] = useState<Address[]>([]);
     const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
-    const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
     const [changingAddress, setChangingAddress] = useState(false);
     const [deliveryMode, setDeliveryMode] = useState<"ON_DEMAND" | "SCHEDULED">("ON_DEMAND");
-    const [loading, setLoading] = useState(true);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        async function load() {
-            try {
-                // The addresses first: what's available depends on where it's going
-                const customerData = await api.get<CustomerWithAddresses>("/customers/me");
-                setAddresses(customerData.addresses);
-                if (customerData.addresses.length > 0) setSelectedAddressId(customerData.addresses[0].id);
-                else setChangingAddress(true);
-            } catch (err) {
-                setError(err instanceof ApiError ? err.message: "Failed to load order options");
-            } finally {
-                setLoading(false);
-            }
-        }
-        load();
-    }, []);
 
     // Every time the delivery address changes, ask what can be delivered there
     useEffect(() => {
@@ -73,9 +56,12 @@ export function OrderScreen({ navigation }: Props) {
             .then((items) => {
                 if (!active) return;
                 setCatalog(items);
-                // Keep the chosen cylinder only if it's still available at the new address
-                setSelectedItem((current) =>
-                    current && items.some((i) => i.brand === current.brand && i.size === current.size) ? current : null);
+                // Keep the chosen cylinder only if it's still available at the new address.
+                // Nothing chosen yet: pick the one "Refill now" asked for, if it's available here.
+                setSelectedItem((current) => {
+                    const wanted = current ?? preselect;
+                    return items.find((i) => i.brand === wanted?.brand && i.size === wanted?.size) ?? null;
+                });
             })
             .catch((err) => {
                 if (active) setError(err instanceof ApiError ? err.message : "Failed to load cylinders");
@@ -114,7 +100,7 @@ export function OrderScreen({ navigation }: Props) {
     if (loading) {
         return <View style={styles.centered}><ActivityIndicator color={colors.primary} size="large" /></View>;
     }
-    const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
+    const selectedAddress = selected;
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -185,7 +171,7 @@ export function OrderScreen({ navigation }: Props) {
             ) : (
                 <>
                   {addresses.map((address) => (
-                    <Pressable key={address.id} onPress={() => {setSelectedAddressId(address.id); setChangingAddress(false); }}>
+                    <Pressable key={address.id} onPress={() => { select(address.id); setChangingAddress(false); }}>
                         <Card style={[styles.option, selectedAddressId === address.id && styles.optionSelected]}>
                             <Text style={styles.optionSize}>{address.estateName}</Text>
                         </Card>
@@ -194,12 +180,7 @@ export function OrderScreen({ navigation }: Props) {
                   <AddressAutocomplete
                       onSelect={async (result) => {
                         try {
-                            const address = await api.post<Address>(
-                                "/customers/me/addresses",
-                                result
-                            );
-                            setAddresses([...addresses, address]);
-                            setSelectedAddressId(address.id);
+                            await add(result);   // saved and selected app-wide
                             setChangingAddress(false);
                         } catch (err) {
                             setError(err instanceof ApiError ? err.message : "Failed to add address");
@@ -209,7 +190,7 @@ export function OrderScreen({ navigation }: Props) {
                 </>
             )}
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error || addressError ? <Text style={styles.error}>{error ?? addressError}</Text> : null}
 
             <View style={styles.submitContainer}>
                 {submitting ? <ActivityIndicator color={colors.primary} /> : <PrimaryButton title="Continue" onPress={handlePlaceOrder} />}

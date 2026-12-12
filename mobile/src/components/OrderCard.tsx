@@ -6,7 +6,7 @@ import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
 import { fonts, type } from "../theme/typography";
-import { type Order, STATUS_LABELS, STATUS_MESSAGES, STAGES, isActive, stageOf, formatKsh, formatOrderDate } from "../utils/orders";
+import { type Order, UNSUCCESSFUL, STATUS_LABELS, STATUS_MESSAGES, STAGES, isActive, stageOf, formatKsh, formatOrderDate } from "../utils/orders";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -24,7 +24,6 @@ const STATUS_ICONS: Record<string, IconName> = {
     AUDIT_FAILED: "alert-circle",   // under review
 };
 
-const UNSUCCESSFUL = ["CANCELLED", "REFUNDED"];
 
 // what the parent screen must give each card.
 interface OrderCardProps {
@@ -51,9 +50,9 @@ function OrderStepper({ current }: { current: number }) {
                         {/* Row */}
                         <View style={styles.stepTrack}>
                             <View style={[styles.connector, reached && styles.connectorDone, isFirst && styles.connectorHidden]} />
-                            <View style={[styles.node, reached ? styles.nodeDone : styles.nodePending]}>
+                            <View style={[styles.node, reached ? styles.nodeDone : styles.nodePending, isCurrent && styles.nodeCurrent]}>
                                 {/* finished steps show a white tick. */}
-                                {reached && !isCurrent ? <Ionicons name="checkmark" SIZE={12} color={colors.white} /> : null}
+                                {reached && !isCurrent ? <Ionicons name="checkmark" size={12} color={colors.white} /> : null}
                                 {/* current step shows a white dot */}
                                 {isCurrent ? <View style={styles.nodeDot} /> : null}
                             </View>
@@ -83,8 +82,8 @@ function PastOrderRow({ order, onTrack }: Pick<OrderCardProps, "order" | "onTrac
                 size={26}
                 color={failed ? colors.error : colors.success}
             />
-            {/* text block between the icon and the price. */}
-            <View>
+            {/* text block between the icon and the price; flex pushes the price to the right edge. */}
+            <View style={styles.pastText}>
                 <Text style={styles.pastTitle} numberOfLines={1}>{order.size} · {order.brand}</Text>
                 <Text style={styles.pastCaption} numberOfLines={1}>
                     {STATUS_LABELS[order.status] ?? order.status} · {formatOrderDate(order.createdAt)}
@@ -105,7 +104,6 @@ export function OrderCard({ order, onTrack, onPay, onCancel, cancelling }: Order
     const stage = stageOf(order.status);
 
     return (
-        // red left edge marks "needs attention / in progress".
         <Card style={styles.activeCard}>
             {/* whole card opens tracking, except unpaid orders */}
             <Pressable onPress={() => onTrack(order.id)} disabled={unpaid}>
@@ -136,9 +134,9 @@ export function OrderCard({ order, onTrack, onPay, onCancel, cancelling }: Order
             {/* Actions: unpaid orders get Pay now + Cancel; paid orders get a black Track button. */}
             {unpaid ? (
                 <View style={styles.actions}>
-                    {/* flex */}
-                    <View>
-                        <PrimaryButton title="Pay now" onPress={() => onPay(order)} disabled={cancelling} />
+                    {/* flex: Pay now fills the row, Cancel keeps its own width */}
+                    <View style={styles.actionMain}>
+                        <PrimaryButton title="Pay now" variant="secondary" onPress={() => onPay(order)} disabled={cancelling} />
                     </View>
                     {/* Quiet text button for the destructive action */}
                     <Pressable onPress={() => onCancel(order.id)} disabled={cancelling} style={styles.cancelButton}>
@@ -162,19 +160,19 @@ export function OrderCard({ order, onTrack, onPay, onCancel, cancelling }: Order
 const NODE = 20;    // circle size in px, used by the stepper
 
 const styles = StyleSheet.create({
-    activeCard: { borderLeftWidth: 4, borderLeftColor: colors.primary, marginBottom: spacing[4] },
+    activeCard: { marginBottom: spacing[4] },
     header: { flexDirection: "row", alignItems: "center", marginBottom: spacing[4] },
     iconCircle: {
         width: 44,
         height: 44,
         borderRadius: radius.pill,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.black,      // black and white like the rest of the restyle; red marks only the current step
         alignItems: "center",
         justifyContent: "center",
         marginRight: spacing[3],
     },
     headerText: { flex: 1 },
-    title: { ...type.heading, color: colors.textPrimary },
+    title: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 24, letterSpacing: -0.3, color: colors.textPrimary },
     message: { ...type.body, color: colors.textSecondary, marginTop: 2 },
 
     // grey strip with order summary
@@ -195,10 +193,11 @@ const styles = StyleSheet.create({
     stepColumn: { flex: 1, alignItems: "center" },  // each column takes 1/4 of the width
     stepTrack: { flexDirection: "row", alignItems: "center", width: "100%" },   // line, circle, line in one row
     connector: { flex: 1, height: 2, backgroundColor: colors.borderLight },     // grey line by default
-    connectorDone: { backgroundColor: colors.primary },     // red when the step is reached
-    connectorHidden: { backgroundColor: colors.primary },   // invisible at the very start / end
+    connectorDone: { backgroundColor: colors.black },       // black when the step is reached
+    connectorHidden: { backgroundColor: "transparent" },    // invisible at the very start / end
     node: { width: NODE, height: NODE, borderRadius: NODE / 2, alignItems: "center", justifyContent: "center" }, // circle
-    nodeDone: { backgroundColor: colors.primary },      // reached: solid red
+    nodeDone: { backgroundColor: colors.black },        // reached: solid black
+    nodeCurrent: { backgroundColor: colors.primary },   // where the order is now: the one red accent
     nodePending: { backgroundColor: colors.white, borderWidth: 2, borderColor: colors.borderLight },    // not yet: empty ring
     nodeDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.white },   // white dot on the current step
     stepLabel: { ...type.caption, color: colors.textMuted, marginTop: spacing[1] },     // grey label
