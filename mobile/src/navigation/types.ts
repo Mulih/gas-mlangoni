@@ -11,7 +11,8 @@ export type RootStackParamList = {
     AddPhone: { google: GoogleSignup };                      // a new Google customer adds their number
     Name: undefined;
     Main: undefined;
-    Order: undefined;
+    Order: { brand: string; size: string } | undefined;      // Home's "Refill now" picks the usual cylinder
+    ChooseAddress: undefined;
     Payment: { orderId: string; totalAmount: string };
     Tracking: { orderId: string };
     WeightAudit: undefined;

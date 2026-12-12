@@ -27,7 +27,7 @@ export function MainTabs() {
         <Tab.Navigator
             screenOptions={({ route }) => ({
                 headerShown: false,
-                tabBarActiveTintColor: colors.primary,
+                tabBarActiveTintColor: colors.black,   // black and white like the rest of the restyle
                 tabBarInactiveTintColor: colors.textMuted,
                 tabBarLabelStyle: { fontFamily: fonts.semiBold, fontSize: 11 },
                 tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.borderLight },

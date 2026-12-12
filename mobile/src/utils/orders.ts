@@ -56,6 +56,9 @@ const STAGE_BY_STATUS: Record<string, number> = {
     AUDIT_FAILED: 3,
 };
 
+// Finished without a delivery
+export const UNSUCCESSFUL = ["CANCELLED", "REFUNDED"];
+
 // States where the order is finished
 const PAST_STATUSES = ["DELIVERED", "PAYOUT_RELEASED", "COMPLETED", "CANCELLED", "REFUNDED"];
 
@@ -67,6 +70,43 @@ export function isActive(status: string): boolean {
 // Current stepper node (0-3), 0r -1 when no stepper should show (unpaid or finished orders).
 export function stageOf(status: string): number {
     return STAGE_BY_STATUS[status] ?? -1; // unknown/non-stepper states fall back to -1
+}
+
+// Orders that reached the customer
+const DELIVERED_STATUSES = ["DELIVERED", "PAYOUT_RELEASED", "COMPLETED"];
+
+// The cylinder a returning customer keeps buying
+export interface Usual { brand: string; size: string; lastOrderedAt: string }
+
+// The most-delivered brand + size, or null before the first delivery.
+// Orders arrive newest first, so on a tie the more recent cylinder wins:
+// it is met first, and only a strictly higher count replaces it.
+export function findUsual(orders: Order[]): Usual | null {
+    const counts = new Map<string, number>();
+    let usual: Usual | null = null;
+    let best = 0;
+    for (const o of orders) {
+        if (!DELIVERED_STATUSES.includes(o.status)) continue;
+        const key = `${o.brand}|${o.size}`;
+        const count = (counts.get(key) ?? 0) + 1;
+        counts.set(key, count);
+        if (count > best) {
+            best = count;
+            // newest order of this kind = the first one in the list
+            const newest = orders.find((d) => DELIVERED_STATUSES.includes(d.status) && d.brand === o.brand && d.size === o.size)!;
+            usual = { brand: o.brand, size: o.size, lastOrderedAt: newest.createdAt };
+        }
+    }
+    return usual;
+}
+
+// "today", "yesterday", "12 days ago", "3 months ago". `now` is a parameter so tests can fix the date.
+export function timeAgo(iso: string, now: Date = new Date()): string {
+    const days = Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000);
+    if (days <= 0) return "today";
+    if (days === 1) return "yesterday";
+    if (days < 60) return `${days} days ago`;
+    return `${Math.floor(days / 30)} months ago`;
 }
 
 // "2450.00" -> "KSh 2,450".

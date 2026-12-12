@@ -7,12 +7,15 @@ import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 import { useCustomer } from "../context/CustomerContext";
+import { useAddresses } from "../context/AddressContext";
 import { useOrders } from "../hooks/useOrders";
+import { api } from "../api/client";
 import { getOffers, type Offer } from "../api/offers";
 import { FEATURES } from "../config/features";
 import { getGreeting, firstName } from "../utils/greeting";
-import { isActive } from "../utils/orders";
-import { HeroCard } from "../components/HeroCard";
+import { isActive, UNSUCCESSFUL, findUsual, timeAgo, formatKsh } from "../utils/orders";
+import { HeroCard, HeroPill, heroText } from "../components/HeroCard";
+import { OfferVoucher } from "../components/OfferVoucher";
 import { OrderCard } from "../components/OrderCard";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
@@ -25,35 +28,39 @@ type Props = CompositeScreenProps<
     NativeStackScreenProps<RootStackParamList>
 >;
 
-type IconName = keyof typeof Ionicons.glyphMap;   // only real Ionicons names allowed
+// What GET /catalogue returns: what can be delivered to an address, and the price
+interface CatalogItem { brand: string; size: string; price: string }
 
-const OFFER_HEIGHT = 168;   // fixed banner height; the image is a square of the same size, so no stretching
-
-// One button in the quick-actions row.
-interface QuickActionItem {
-    key: string;          // unique id for React
-    icon: IconName;       // icon in the tinted tile
-    label: string;        // text under the tile
-    onPress: () => void;  // what a tap does
-}
-
-// Stand-in for features that don't exist yet (now used only by Notifications and Offers).
+// Stand-in for features that don't exist yet (now used only by Notifications).
 function comingSoon(feature: string) {
     Alert.alert(feature, "This feature is coming soon.");
 }
 
 export function HomeScreen({ navigation }: Props) {
     const { customer } = useCustomer();                            // who is logged in
+    const { selected: address, loading: addressLoading } = useAddresses();   // where the gas goes
     const { height: screenHeight } = useWindowDimensions();        // window height in dp
     // Hero takes 28% of the screen height, kept between 220 and 280.
     const heroHeight = Math.min(280, Math.max(220, Math.round(screenHeight * 0.28)));
-    const { orders, confirmCancel, cancellingId } = useOrders();   // orders (reloaded on focus) and shared cancel logic
-    const [offers, setOffers] = useState<Offer[]>([]);             // offers for the banner
+    const { orders, loading: ordersLoading, confirmCancel, cancellingId } = useOrders();   // orders (reloaded on focus) and shared cancel logic
+    const [offers, setOffers] = useState<Offer[]>([]);             // offers for the voucher
+    const [catalog, setCatalog] = useState<CatalogItem[]>([]);     // prices at the selected address
 
-    // Load offers once, only when that feature is on. Offers are non-essential, so a failure just hides the banner.
+    // Load offers once, only when that feature is on. Offers are non-essential, so a failure just hides the voucher.
     useEffect(() => {
         if (FEATURES.offers) getOffers().then(setOffers).catch(() => setOffers([]));
     }, []);
+
+    // Prices depend on where it's going: ask again whenever the address changes.
+    // Non-essential here too: on failure Home just shows no prices.
+    useEffect(() => {
+        if (!address) { setCatalog([]); return; }
+        let active = true;   // false once a newer address is picked, so a slow old answer is ignored
+        api.get<CatalogItem[]>(`/catalogue?addressId=${address.id}`)
+            .then((items) => { if (active) setCatalog(items); })
+            .catch(() => { if (active) setCatalog([]); });
+        return () => { active = false; };
+    }, [address?.id]);
 
     // All orders still in progress, newest first. filter() makes a new array, so sorting it in place is safe.
     const activeOrders = useMemo(
@@ -64,106 +71,148 @@ export function HomeScreen({ navigation }: Props) {
     );
     const activeOrder = activeOrders[0];   // the newest one, or undefined when nothing is active
 
-    // "Track order" opens tracking when something is on its way, otherwise the Orders tab.
-    function trackLatest() {
-        if (activeOrder && activeOrder.status !== "PLACED") navigation.navigate("Tracking", { orderId: activeOrder.id });
-        else navigation.navigate("Orders");
-    }
+    // A returning customer's usual cylinder, and what it costs at this address (null = not available here)
+    const usual = useMemo(() => findUsual(orders), [orders]);
+    const usualItem = usual ? catalog.find((i) => i.brand === usual.brand && i.size === usual.size) ?? null : null;
 
-    // The quick-action row; Weight audit only appears when its feature flag is on.
-    const quickActions: QuickActionItem[] = [
-        { key: "order", icon: "flame", label: "Order gas", onPress: () => navigation.navigate("Order") },
-        { key: "track", icon: "location", label: "Track order", onPress: trackLatest },
-        // Now opens the real Weight Audit screen instead of the "coming soon" alert.
-        ...(FEATURES.weightAudit ? [{ key: "audit", icon: "scale" as IconName, label: "Weight audit", onPress: () => navigation.navigate("WeightAudit") }] : []),
-        { key: "orders", icon: "cube", label: "My orders", onPress: () => navigation.navigate("Orders") },
-    ];
+    // The cheapest cylinder here, for "From KSh ..." on the new-customer hero
+    const fromPrice = catalog.length > 0 ? Math.min(...catalog.map((i) => Number(i.price))) : null;
+
+    // A first-order offer disappears once the customer has an order that went ahead (cancelled
+    // or refunded ones don't count). Wait for the first load so it doesn't flash up and vanish.
+    const hasOrdered = orders.some((o) => !UNSUCCESSFUL.includes(o.status));
+    const offer = offers.find((o) => !o.firstOrderOnly || (!ordersLoading && !hasOrdered));
 
     const name = firstName(customer?.name);                          // "Alvin", or "" when unknown
-    const avatarLetter = name.charAt(0).toUpperCase() || "G";        // initial for the avatar, "G" for Gas as a fallback
+    const greeting = getGreeting(new Date().getHours());
+
+    // THE ONE BIG SLOT, in order of what matters most right now:
+    // an order on its way, then the cylinder they always buy, then the welcome hero.
+    function renderMainSlot() {
+        if (activeOrder) {
+            return (
+                <View>
+                    <OrderCard
+                        order={activeOrder}
+                        onTrack={(orderId) => navigation.navigate("Tracking", { orderId })}
+                        onPay={(order) => navigation.navigate("Payment", { orderId: order.id, totalAmount: order.totalAmount })}
+                        onCancel={confirmCancel}
+                        cancelling={cancellingId === activeOrder.id}
+                    />
+                    {/* Only when there is more than one active order. */}
+                    {activeOrders.length > 1 ? (
+                        <Pressable onPress={() => navigation.navigate("Orders")} hitSlop={8}>
+                            <Text style={styles.moreLink}>View all {activeOrders.length} active orders</Text>
+                        </Pressable>
+                    ) : null}
+                </View>
+            );
+        }
+        if (usual) {
+            return (
+                <HeroCard height={heroHeight}>
+                    <Text style={heroText.label}>Your usual</Text>
+                    <Text style={styles.usualTitle} numberOfLines={1}>{usual.brand} {usual.size}</Text>
+                    {usualItem ? (
+                        <Text style={heroText.detail}>{formatKsh(usualItem.price)}</Text>
+                    ) : (
+                        <Text style={heroText.detail}>Not available here right now</Text>
+                    )}
+                    <Text style={heroText.dim}>Last refill {timeAgo(usual.lastOrderedAt)}</Text>
+                    <View style={styles.usualActions}>
+                        {/* Only offer the one-tap refill when it can actually be delivered here */}
+                        {usualItem ? (
+                            <HeroPill label="Refill now" onPress={() => navigation.navigate("Order", { brand: usual.brand, size: usual.size })} />
+                        ) : null}
+                        <Pressable onPress={() => navigation.navigate("Order")} hitSlop={8} accessibilityRole="button">
+                            <Text style={styles.otherSizes}>{usualItem ? "Other sizes" : "See what's available"}</Text>
+                        </Pressable>
+                    </View>
+                </HeroCard>
+            );
+        }
+        return (
+            <HeroCard
+                height={heroHeight}
+                onPress={() => navigation.navigate("Order")}
+                accessibilityLabel="Order now. Certified LPG, delivered to your door."
+            >
+                <Text style={heroText.headline}>{"Certified LPG.\nDelivered to\nYour Door."}</Text>
+                {fromPrice !== null ? <Text style={heroText.detail}>From {formatKsh(String(fromPrice))}</Text> : null}
+                <View style={styles.pillGap}>
+                    {/* The whole card is the button; the pill only shows where to tap */}
+                    <HeroPill label="Order now" />
+                </View>
+            </HeroCard>
+        );
+    }
 
     return (
         // edges top only: the tab bar already handles the bottom.
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
-            {/* Header: avatar | logo | bell. Equal side slots keep the logo centred. */}
+            {/* Brand first: the logo says whose app this is; the bell sits opposite it. */}
+            <View style={styles.brandRow}>
+                {/* The logo artwork without its tagline, with the tagline as real text underneath:
+                    baked into the image it shrank to ~5pt and couldn't be read. Live text stays
+                    sharp, follows the phone's font size and is read out by screen readers. */}
+                <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel="Gas Mlangoni. Delivered, audited, trusted.">
+                    <Image source={require("../../assets/brand/logo-mark.png")} style={styles.logo} resizeMode="contain" />
+                    <Text style={styles.tagline}>
+                        Delivered <Text style={styles.taglineDot}>•</Text> Audited <Text style={styles.taglineDot}>•</Text> Trusted
+                    </Text>
+                </View>
+                <Pressable style={styles.bell} onPress={() => comingSoon("Notifications")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Notifications">
+                    <Ionicons name="notifications" size={24} color={colors.textPrimary} />
+                </Pressable>
+            </View>
+
+            {/* Then where the gas is going, like every delivery app; it decides stock and prices. */}
             <View style={styles.header}>
-                <View style={styles.headerSide}>
-                    <Pressable onPress={() => navigation.navigate("Profile")} style={styles.avatar} hitSlop={8}>
-                        <Text style={styles.avatarText}>{avatarLetter}</Text>
-                    </Pressable>
-                </View>
-                <Image source={require("../../assets/brand/logo.jpeg")} style={styles.logo} resizeMode="contain" />
-                <View style={[styles.headerSide, styles.headerSideRight]}>
-                    <Pressable onPress={() => comingSoon("Notifications")} hitSlop={8}>
-                        <Ionicons name="notifications-outline" size={26} color={colors.textPrimary} />
-                    </Pressable>
-                </View>
+                <Pressable
+                    onPress={() => navigation.navigate("ChooseAddress")}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={address ? `Delivering to ${address.estateName}. Change address` : "Choose a delivery address"}
+                    style={({ pressed }) => [styles.addressButton, pressed && styles.pressed]}
+                >
+                    <Text style={styles.addressLabel}>Delivering to</Text>
+                    <View style={styles.addressRow}>
+                        <Text style={styles.addressName} numberOfLines={1}>
+                            {address ? address.estateName : addressLoading ? " " : "Choose an address"}
+                        </Text>
+                        <Ionicons name="chevron-down" size={18} color={colors.textPrimary} />
+                    </View>
+                </Pressable>
             </View>
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-                {/* Greeting as in the mockup: greeting on the first line, name (and the wave) on the second. */}
-                <Text style={styles.greeting} numberOfLines={3}>
-                    {getGreeting(new Date().getHours())}{name ? `,\n${name} 👋` : " 👋"}
+                <Text style={styles.greeting} accessibilityRole="header" numberOfLines={2}>
+                    {name ? `${greeting}, ${name}` : greeting}
                 </Text>
-                <Text style={styles.subtitle}>Clean energy. A safer home.</Text>
 
-                {/* THE ONE BIG SLOT: the order card while an order is in progress, otherwise the hero. */}
-                {activeOrder ? (
-                    <View>
-                        <OrderCard
-                            order={activeOrder}
-                            onTrack={(orderId) => navigation.navigate("Tracking", { orderId })}
-                            onPay={(order) => navigation.navigate("Payment", { orderId: order.id, totalAmount: order.totalAmount })}
-                            onCancel={confirmCancel}
-                            cancelling={cancellingId === activeOrder.id}
-                        />
-                        {/* Only when there is more than one active order. */}
-                        {activeOrders.length > 1 ? (
-                            <Pressable onPress={() => navigation.navigate("Orders")} hitSlop={8}>
-                                <Text style={styles.moreLink}>View all {activeOrders.length} active orders</Text>
-                            </Pressable>
-                        ) : null}
-                    </View>
-                ) : (
-                    <HeroCard onOrderPress={() => navigation.navigate("Order")} height={heroHeight} />
-                )}
+                {renderMainSlot()}
 
-                {/* Quick actions: one row, each item 23% wide, so the layout doesn't depend on flex growth. */}
-                <View style={[styles.block, styles.quickActions]}>
-                    {quickActions.map((action) => (
-                        <Pressable key={action.key} style={styles.quickAction} onPress={action.onPress}>
-                            <View style={styles.quickIconTile}>
-                                <Ionicons name={action.icon} size={24} color={colors.primary} />
-                            </View>
-                            <Text style={styles.quickLabel} numberOfLines={1}>{action.label}</Text>
-                        </Pressable>
-                    ))}
-                </View>
-
-                {/* Offers banner: only when the feature is on AND data loaded. */}
-                {FEATURES.offers && offers[0] ? (
+                {/* The offer voucher: only when the feature is on and an offer applies */}
+                {FEATURES.offers && offer ? (
                     <View style={styles.block}>
-                        <View style={styles.offer}>
-                            {/* Layer 0: our own transparent artwork, pinned bottom-right. It is square, the same size as the banner height. */}
-                            <Image
-                                source={require("../../assets/offers/offer-banner.png")}
-                                style={styles.offerImage}
-                                resizeMode="contain"
-                            />
-                            {/* Layer 1: text, kept in the left 58% so it never touches the cylinders. */}
-                            <View style={styles.offerText}>
-                                <Text style={styles.offerTitle}>{offers[0].title}</Text>
-                                <Text style={styles.offerDescription}>{offers[0].description}</Text>
-                                <Pressable onPress={() => comingSoon("Offers")} style={styles.offerButton}>
-                                    <Text style={styles.offerButtonText}>{offers[0].ctaLabel}</Text>
-                                </Pressable>
-                            </View>
-                            {/* Layer 2: the red badge in the top-right corner, over the empty top of the artwork. */}
-                            <View style={styles.offerBadge}>
-                                <Text style={styles.offerBadgeText}>{offers[0].badge}</Text>
-                            </View>
-                        </View>
+                        <OfferVoucher offer={offer} pageColor={colors.white} />
                     </View>
+                ) : null}
+
+                {/* The promise behind the brand, phrased as a promise. Opens how the audit works. */}
+                {FEATURES.weightAudit ? (
+                    <Pressable
+                        onPress={() => navigation.navigate("WeightAudit")}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [styles.block, styles.row, pressed && styles.pressed]}
+                    >
+                        <Ionicons name="shield-checkmark" size={24} color={colors.textPrimary} />
+                        <View style={styles.rowText}>
+                            <Text style={styles.rowTitle}>Weighed at your door</Text>
+                            <Text style={styles.rowCaption}>If it's short, your payment is held</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                    </Pressable>
                 ) : null}
             </ScrollView>
         </SafeAreaView>
@@ -172,30 +221,35 @@ export function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.white },
-    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 96, paddingTop: spacing[2], paddingHorizontal: spacing[5] },
-    headerSide: { width: 44 },                                   // equal side slots, so the logo is centred
-    headerSideRight: { alignItems: "flex-end" },                 // bell sits at the right edge of its slot
-    avatar: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
-    avatarText: { ...type.label, fontFamily: fonts.bold, color: colors.white },
-    logo: { width: 220, height: 76 },
-    content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[10] },
-    greeting: { ...type.title, color: colors.textPrimary },
-    subtitle: { ...type.body, color: colors.textSecondary, marginBottom: spacing[6] },
-    block: { marginTop: spacing[6] },
-    moreLink: { ...type.label, color: colors.primary, textAlign: "center", marginTop: spacing[1] },
+    // The lockup is centred on the page; the bell floats on the right so it can't pull it off-centre
+    brandRow: { alignItems: "center", paddingTop: spacing[3], paddingBottom: spacing[4], paddingHorizontal: spacing[5] },
+    brand: { alignItems: "center" },   // logo and tagline share one centre line
+    // 48x48 tap target, level with the middle of the 69-tall logo: 12 top padding + (69 - 48) / 2
+    bell: { position: "absolute", top: spacing[3] + 10, right: spacing[4], width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+    // logo-mark.png is 1200 x 375 (3.2 : 1); at 220 wide "GAS" is ~23pt and "MLANGONI" ~16pt
+    logo: { width: 220, height: 69 },
+    // Uppercase and tracked out to match the logo's own lettering, red dots as in the artwork
+    tagline: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase", color: colors.textPrimary, marginTop: spacing[1] },
+    taglineDot: { color: colors.primary },
+    header: { flexDirection: "row", alignItems: "center", paddingBottom: spacing[2], paddingHorizontal: spacing[5] },
+    addressButton: { flex: 1 },
+    addressLabel: { ...type.body, fontSize: 13, color: colors.textSecondary },
+    addressRow: { flexDirection: "row", alignItems: "center", gap: spacing[1] },
+    addressName: { fontFamily: fonts.extraBold, fontSize: 17, color: colors.textPrimary, flexShrink: 1 },
+    content: { paddingHorizontal: spacing[5], paddingTop: spacing[4], paddingBottom: spacing[10] },
+    // The sign-in / Profile headline, a size down so the main slot starts higher
+    greeting: { fontFamily: fonts.extraBold, fontSize: 28, lineHeight: 32, letterSpacing: -0.6, color: colors.textPrimary, marginBottom: spacing[5] },
+    block: { marginTop: spacing[4] },
+    moreLink: { ...type.label, color: colors.textPrimary, textDecorationLine: "underline", textAlign: "center", marginTop: spacing[1] },
+    pressed: { opacity: 0.7 },
 
-    quickActions: { flexDirection: "row", justifyContent: "space-between" },
-    quickAction: { width: "23%", alignItems: "center", gap: spacing[2] },
-    quickIconTile: { width: 60, height: 60, borderRadius: radius.md, backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
-    quickLabel: { ...type.caption, fontFamily: fonts.semiBold, color: colors.textPrimary, textAlign: "center" },
+    usualTitle: { fontFamily: fonts.extraBold, fontSize: 26, lineHeight: 30, letterSpacing: -0.6, color: colors.white, marginTop: spacing[1] },
+    usualActions: { flexDirection: "row", alignItems: "center", gap: spacing[4], marginTop: spacing[4] },
+    otherSizes: { fontFamily: fonts.bold, fontSize: 15, color: colors.white, textDecorationLine: "underline" },
+    pillGap: { marginTop: spacing[4] },
 
-    offer: { height: OFFER_HEIGHT, backgroundColor: colors.black, borderRadius: radius.xl, overflow: "hidden", padding: spacing[5], justifyContent: "center" },   // justifyContent centres the text block vertically
-    offerImage: { position: "absolute", right: 0, bottom: 0, width: OFFER_HEIGHT, height: OFFER_HEIGHT, zIndex: 0 },                                           // square, so contain shows the whole artwork
-    offerText: { maxWidth: "58%", zIndex: 1 },
-    offerTitle: { ...type.heading, color: colors.white },
-    offerDescription: { ...type.body, color: colors.textMuted, marginTop: 2, marginBottom: spacing[3] },
-    offerButton: { alignSelf: "flex-start", backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
-    offerButtonText: { ...type.label, color: colors.white },
-    offerBadge: { position: "absolute", top: spacing[3], right: spacing[3], width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", zIndex: 2 },
-    offerBadgeText: { ...type.heading, color: colors.white },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing[4], minHeight: 72, paddingHorizontal: spacing[5], borderRadius: radius.lg, backgroundColor: colors.whiteSoft },
+    rowText: { flex: 1, gap: spacing[1] },
+    rowTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary },
+    rowCaption: { ...type.body, color: colors.textSecondary },
 });
