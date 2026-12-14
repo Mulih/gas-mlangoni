@@ -34,3 +34,16 @@ export function validate(schema: ZodType) {
         next();
     };
 }
+
+// The same check for a query string (?status=PENDING). Not a middleware like
+// validate(): Express 5 makes req.query read-only, so the parsed values
+// can't be put back on the request. The route calls this and uses what it
+// returns; undefined means a 400 has already been sent and the route stops.
+export function parseQuery<S extends ZodType>(schema: S, req: Request, res: Response): z.output<S> | undefined {
+    const result = schema.safeParse(req.query);
+    if (!result.success) {
+        res.status(400).json({ error: "validation failed", details: z.flattenError(result.error) });
+        return undefined;
+    }
+    return result.data;
+}

@@ -6,6 +6,15 @@ import { setCylinderPriceSchema } from "./cylinderPricesSchema";
 
 export const cylinderPricesRouter = Router();
 
+// GET /cylinder-prices - admin: every platform price, by brand then size.
+// Sizes are text ("6kg", "13kg"), so they're sorted here with numeric
+// comparison; the database would put "13kg" before "6kg".
+cylinderPricesRouter.get("/", requireAdmin, async (_req, res) => {
+    const prices = await prisma.cylinderPrice.findMany();
+    prices.sort((a, b) => a.brand.localeCompare(b.brand) || a.size.localeCompare(b.size, undefined, { numeric: true }));
+    res.json(prices);
+});
+
 // POST /cylinder-prices - sets the price for a brand+size. Deliberately
 // an upsert, not a plain create: prices change over time, and re-setting
 // the price for an existing brand+size should update that row, not fail

@@ -1,11 +1,11 @@
 import { Router, type Request } from "express";
 import { prisma } from "../../lib/prisma";
-import { validate } from "../../middleware/validate";
+import { validate, parseQuery } from "../../middleware/validate";
 import { requireRole, requireAdmin } from "../../middleware/roleAuth";
 import { assertValidTransition, InvalidOrderTransitionError } from "./orderStateMachine";
 // import { initiateStkPush } from "../payments/darajaClient";
 import { startStkPush } from "../payments/paymentProvider";
-import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema, assignRiderSchema, assignVendorSchema } from "./ordersSchemas";
+import { createOrderSchema, updateOrderStatusSchema, initiatePaymentSchema, confirmDeliverySchema, assignRiderSchema, assignVendorSchema, listOrdersQuery } from "./ordersSchemas";
 import { resolveOrderPricing, OrderPricingError, DELIVERY_FEE, NEW_CYLINDER_SURCHARGE } from "./orderPricing";
 import { newDeliveryCode } from "./deliveryCode";
 import { nearestVendorWithStock, reserveCylinder } from "../matching/matching";
@@ -192,6 +192,50 @@ ordersRouter.get("/customers/me/orders", requireCustomer, async (req, res) => {
     });
 
     res.json(orders);
+});
+
+// What an admin sees of an order in the list. Leaves out deliveryCode: it is
+// the customer's proof of delivery, and nobody else may ever read it.
+const adminOrderSelect = {
+    id: true,
+    status: true,
+    brand: true,
+    size: true,
+    orderType: true,
+    deliveryMode: true,
+    totalAmount: true,
+    createdAt: true,
+    updatedAt: true,
+    customer: { select: { name: true, phone: true } },     // to phone them about a problem
+    vendor: { select: { id: true, businessName: true } },
+    rider: { select: { id: true, name: true, phone: true } },
+    address: { select: { estateName: true } },
+    payment: { select: { status: true, mpesaReceiptNumber: true } },
+} as const;
+
+// GET /orders?status=NO_VENDOR,DISPATCH_TIMEOUT&cursor=<id> - admin: every order,
+// newest first, one page at a time. Answers { items, nextCursor }; send
+// nextCursor back as ?cursor= for the next page. null means there are no more.
+ordersRouter.get("/orders", requireAdmin, async (req, res) => {
+    const query = parseQuery(listOrdersQuery, req, res);
+    if (!query) return;   // 400 already sent
+    const { status, cursor, limit } = query;
+
+    const orders = await prisma.order.findMany({
+        where: status ? { status: { in: status } } : {},
+        // id breaks ties between orders placed in the same millisecond, so
+        // pages never repeat or skip an order
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        // One extra row tells us whether another page exists, without a count query
+        take: limit + 1,
+        // Start after the last order of the previous page
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: adminOrderSelect,
+    });
+
+    const hasMore = orders.length > limit;
+    const items = hasMore ? orders.slice(0, limit) : orders;
+    res.json({ items, nextCursor: hasMore ? items[items.length - 1].id : null });
 });
 
 ordersRouter.get<{ orderId: string}>("/orders/:orderId", requireCustomer, async (req, res) => {
