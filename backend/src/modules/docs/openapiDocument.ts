@@ -125,6 +125,18 @@ export const operations: Operation[] = [
         responses: { 200: "[{ brand, size, quantity, price }], only in stock and priced" } },
     { method: "post", path: "/cylinder-prices", tag: "Admin", summary: "Set the platform price for a brand + size", caller: "admin", body: setCylinderPriceSchema,
         responses: { 200: "The price row" } },
+    { method: "get", path: "/cylinder-prices", tag: "Admin", summary: "Every platform price, by brand then size", caller: "admin",
+        responses: { 200: "[{ id, brand, size, price }]" } },
+
+    // ---- Dashboard reads ----
+    { method: "get", path: "/orders", tag: "Admin", summary: "Every order, newest first, a page at a time (?status=A,B &cursor=<id> &limit=1-100, default 50)", caller: "admin",
+        responses: { 200: "{ items: [order with customer { name, phone }, vendor, rider, address { estateName }, payment { status, mpesaReceiptNumber }], nextCursor: id or null }", 400: "Unknown status, bad cursor or limit" } },
+    { method: "get", path: "/riders", tag: "Admin", summary: "Every rider, by name (?approvalStatus=PENDING|APPROVED|SUSPENDED)", caller: "admin",
+        responses: { 200: "Array of rider profiles", 400: "Unknown approvalStatus" } },
+    { method: "get", path: "/admin/summary", tag: "Admin", summary: "Today's paid orders and sales (Nairobi day), active orders, and what needs an admin", caller: "admin",
+        responses: { 200: "{ today: { since, paidOrders, grossValue }, activeOrders, needsYou: { ordersStuck, permitsToVerify, ridersToApprove, payoutsToPay } }" } },
+    { method: "get", path: "/admin/sentry/issues", tag: "Admin", summary: "Unresolved Sentry issues across every app, last 14 days (cached 60 s)", caller: "admin",
+        responses: { 200: "{ period, projects: [{ slug, name, unresolved }], top: [{ id, shortId, title, project, level, events, users, lastSeen, link }], truncated, fetchedAt, stale }", 502: "sentry_unavailable", 503: "sentry_not_configured" } },
 
     // ---- Admin order tools ----
     { method: "patch", path: "/orders/:orderId/status", tag: "Admin", summary: "Move an order to any state the state machine allows", caller: "admin", body: updateOrderStatusSchema,

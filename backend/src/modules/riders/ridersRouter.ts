@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { prisma } from "../../lib/prisma";
-import { validate } from "../../middleware/validate";
+import { validate, parseQuery } from "../../middleware/validate";
 import { requireRole, requireApproved, requireAdmin } from "../../middleware/roleAuth";
 import { normalisePhone } from "../auth/phone";
 import { verifyOtp, consumeOtp, OtpError } from "../auth/otp";
 import { sendOtpError } from "../auth/otpResponse";
 import { createSession } from "../auth/sessions";
 import { riderProfileSelect } from "./riderProfile";
-import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema } from "./ridersSchemas";
+import { signUpRiderSchema, RegisterPushTokenSchema, approvalSchema, availabilitySchema, completeDeliverySchema, riderLocationSchema, listRidersQuery } from "./ridersSchemas";
 import { assertValidTransition } from "../orders/orderStateMachine";
 import { MAX_DELIVERY_CODE_ATTEMPTS, deliveryCodesMatch } from "../orders/deliveryCode";
 import { splitPayout, commissionPercent } from "../payouts/payoutSplit";
@@ -229,6 +229,20 @@ ridersRouter.post("/me/location", requireRole("rider"), requireApproved, validat
 ridersRouter.patch("/me/push-token", requireRole("rider"), validate(RegisterPushTokenSchema), async (req, res) => {
     await prisma.rider.update({ where: { id: req.auth!.sub }, data: { pushToken: req.body.pushToken } });
     res.sendStatus(204);                                                                 // success, nothing to send back
+});
+
+// GET /riders?approvalStatus=PENDING - admin: every rider, by name.
+// (Rider has no createdAt column yet, so "newest first" isn't possible.)
+ridersRouter.get("/", requireAdmin, async (req, res) => {
+    const query = parseQuery(listRidersQuery, req, res);
+    if (!query) return;   // 400 already sent
+
+    const riders = await prisma.rider.findMany({
+        where: { approvalStatus: query.approvalStatus },   // undefined = every status
+        orderBy: [{ name: "asc" }, { id: "asc" }],          // id keeps two riders with one name in a fixed order
+        select: riderProfileSelect,                          // no Google id, no push token
+    });
+    res.json(riders);
 });
 
 // PATCH /riders/:riderId/approval: admin approves or suspends a rider

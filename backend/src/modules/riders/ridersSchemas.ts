@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RiderApproval } from "../../generated/prisma/enums";
 
 export const signUpRiderSchema = z.object({
     name: z.string().trim().min(1, "name is required").max(60),
@@ -22,6 +23,11 @@ export const availabilitySchema = z.object({
 // POST /riders/me/current-order/complete: the code the customer read out
 export const completeDeliverySchema = z.object({
     code: z.string().regex(/^\d{4}$/, "code must be 4 digits"),
+});
+
+// GET /riders (admin): ?approvalStatus=PENDING for the ones waiting to be approved
+export const listRidersQuery = z.object({
+    approvalStatus: z.enum(RiderApproval).optional(),
 });
 
 // POST /riders/me/location: where the phone is, in degrees

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrderStatus } from "../../generated/prisma/enums";
 
 // Deliberately does not accept totalAmount 
 // the client says what they want; the server decides what it costs.
@@ -41,4 +42,21 @@ export const assignRiderSchema = z.object({
 // POST /orders/:orderId/assign-vendor (admin): the shop an admin phoned
 export const assignVendorSchema = z.object({
     vendorId: z.uuid(),
+});
+
+// GET /orders (admin). Unlike updateOrderStatusSchema, the statuses come
+// from the Prisma enum itself: a filter must accept every status there is,
+// so a new one can never be unfilterable.
+export const listOrdersQuery = z.object({
+    // One or more statuses, comma-separated: ?status=NO_VENDOR,DISPATCH_TIMEOUT.
+    // Split into a list first, then every item checked against the enum.
+    status: z
+        .string()
+        .transform((value) => value.split(",").map((s) => s.trim()).filter(Boolean))
+        .pipe(z.array(z.enum(OrderStatus)).min(1, "status must name at least one status"))
+        .optional(),
+    // The id of the last order on the previous page; absent for the first page
+    cursor: z.uuid().optional(),
+    // Query strings are always text, so "20" is turned into the number 20
+    limit: z.coerce.number().int().min(1).max(100).default(50),
 });
