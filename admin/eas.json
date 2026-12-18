@@ -1,0 +1,16 @@
+{
+  "cli": {
+    "version": ">= 24.7.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-staging.gasmlangoni.co.ke",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "256152910701-7d47ffpjqedimc49v9fomlueob7vs1gs.apps.googleusercontent.com"
+      }
+    }
+  }
+}
