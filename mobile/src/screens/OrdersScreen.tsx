@@ -97,7 +97,7 @@ export function OrdersScreen({ navigation }: Props) {
             error ? null : (
               <View style={styles.empty}>
                 <View style={styles.emptyIcon}>
-                  <Ionicons name="flame-outline" size={36} color={colors.primary} />
+                  <Ionicons name="flame" size={32} color={colors.white} />
                 </View>
                 <Text style={styles.emptyTitle}>No orders yet</Text>
                 <Text style={styles.emptyText}>Order your first cylinder and track it here.</Text>
@@ -118,11 +118,12 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: spacing[5], paddingBottom: spacing[10], flexGrow: 1 },    // side padding;
   sectionTitle: { ...type.heading, color: colors.textPrimary, marginTop: spacing[3], marginBottom: spacing[3] }, // "Active" / "Past"
 
+  // Light grey, not a pink tint; the red icon and text carry the warning
   errorBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[2],
-    backgroundColor: colors.errorTint,
+    backgroundColor: colors.whiteSoft,
     borderRadius: radius.md,
     padding: spacing[3],
     marginHorizontal: spacing[5],
@@ -132,11 +133,12 @@ const styles = StyleSheet.create({
   retryText: { ...type.label, color: colors.error },
 
   empty: { alignItems: "center", paddingTop: spacing[10], gap: spacing[3] },
+  // Black circle with a white icon, like the order card's status icon
   emptyIcon: {
     width: 72,
     height: 72,
     borderRadius: radius.pill,
-    backgroundColor: colors.primaryTint,
+    backgroundColor: colors.black,
     alignItems: "center",
     justifyContent: "center",
   },

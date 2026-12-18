@@ -47,6 +47,8 @@ export const operations: Operation[] = [
         responses: { 200: "{ id, phone, name, email }" } },
     { method: "post", path: "/customers/me/addresses", tag: "Customers", summary: "Save a delivery address", caller: "customer", body: createAddressSchema,
         responses: { 201: "The address" } },
+    { method: "get", path: "/customers/me/audits", tag: "Customers", summary: "Own weight audits, newest first", caller: "customer",
+        responses: { 200: "[{ orderId, brand, size, expectedKg (gas paid for, from the size; null if the size isn't a kg amount), measuredKg (the rider's scale with the cylinder on it, so including the empty cylinder), toleranceKg (AUDIT_TOLERANCE_KG), verdict (always null until tare weights are recorded), recordedAt }]" } },
 
     // ---- Orders ----
     { method: "post", path: "/customers/me/orders", tag: "Orders", summary: "Place an order (the server sets the price)", caller: "customer", body: createOrderSchema,

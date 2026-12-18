@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { requireRole } from "../../middleware/roleAuth";
 import { createAddressSchema, updateCustomerSchema } from "./customersSchema";
+import { auditToleranceKg, expectedGasKg } from "./weightAudits";
 
 export const customersRouter = Router();
 
@@ -41,4 +42,32 @@ customersRouter.post("/me/addresses", requireCustomer, validate(createAddressSch
         data: { customerId: req.auth!.sub, estateName, gpsLat, gpsLng },
     });
     res.status(201).json(address);
+});
+
+// GET /customers/me/audits - the weights this customer confirmed at the
+// door, newest first. Only their own orders: the filter on the order's
+// customerId is part of the same query.
+//
+// verdict is always null for now. measuredWeight is what the rider's scale
+// showed with the cylinder on it (the app's example is "24.8" for a 13kg
+// order), so it includes the empty cylinder. Comparing that with the gas
+// paid for would pass every short cylinder. A real Pass/Fail needs the
+// empty (tare) weight of each cylinder, which we don't record yet.
+customersRouter.get("/me/audits", requireCustomer, async (req, res) => {
+    const toleranceKg = auditToleranceKg();
+    const audits = await prisma.weightAuditLog.findMany({
+        where: { order: { customerId: req.auth!.sub } },
+        orderBy: { recordedAt: "desc" },
+        select: { orderId: true, measuredWeight: true, recordedAt: true, order: { select: { brand: true, size: true } } },
+    });
+    res.json(audits.map((audit) => ({
+        orderId: audit.orderId,
+        brand: audit.order.brand,
+        size: audit.order.size,
+        expectedKg: expectedGasKg(audit.order.size),
+        measuredKg: audit.measuredWeight,
+        toleranceKg,
+        verdict: null,
+        recordedAt: audit.recordedAt,
+    })));
 });

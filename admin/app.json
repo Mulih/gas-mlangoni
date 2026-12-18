@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Gas Mlangoni Admin",
+    "slug": "admin",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "gasmlangoni-admin",
+    "platforms": [
+      "android",
+      "web"
+    ],
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "ke.co.gasmlangoni.admin"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "Gas Mlangoni Admin",
+      "shortName": "GM Admin",
+      "themeColor": "#111111",
+      "backgroundColor": "#FFFFFF"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.256152910701-8ctescc9ikste2hdajh7qiqi55s1jdm4"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ]
+    ],
+    "owner": "gas-mlangoni",
+    "extra": {
+      "eas": {
+        "projectId": "e8a3c9ac-dd29-4b6a-8ae5-d0690884c1f5"
+      }
+    }
+  }
+}
