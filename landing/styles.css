@@ -1,0 +1,347 @@
+/* Gas Mlangoni website. One stylesheet for every page.
+   Palette from the apps: mobile/src/theme/colors.ts and theme/dark.ts
+   (the approved "seamless black" sign-in look: pure black page, white text,
+   #A3A3A3 supporting text, #333 rules, brand red). */
+
+:root {
+  --page: #000000;
+  --text: #ffffff;
+  --text-body: #d4d4d4;      /* long-form reading text on black, about 13:1 */
+  --text-dim: #a3a3a3;       /* supporting text on black, about 8:1 */
+  --rule: #333333;
+  --field: rgba(255, 255, 255, 0.08);
+  --red: #ff0000;            /* brand red; 5.25:1 on black, fine for text and focus rings */
+  --red-dark: #d90000;       /* button fill; white text on it is about 5.3:1 */
+  --measure: 68ch;
+  --wide: 72rem;
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+
+a { color: var(--text); text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+a:hover { color: var(--red); }
+
+:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: var(--gutter);
+  top: -4rem;
+  background: var(--text);
+  color: var(--page);
+  padding: 0.5rem 1rem;
+  font-weight: 700;
+  z-index: 10;
+}
+.skip:focus { top: 0.75rem; }
+
+.wrap {
+  width: 100%;
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+/* ---------- Header ---------- */
+
+.site-header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+.brand { display: inline-block; line-height: 0; }
+.brand img { width: 150px; }
+
+.site-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+.site-nav a {
+  display: inline-block;
+  padding: 0.5rem 0;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.site-nav a:hover,
+.site-nav a[aria-current="page"] { color: var(--text); }
+
+/* ---------- Home: hero ---------- */
+
+.hero .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: end;
+  padding-top: clamp(2.5rem, 8vw, 6rem);
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2.75rem, 8vw, 5.5rem);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.hero .lede {
+  margin: 1.75rem 0 0;
+  max-width: 34rem;
+  color: var(--text-body);
+  font-size: 1.1875rem;
+}
+
+.availability {
+  display: inline-block;
+  margin: 2rem 0 0;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+/* The signature element: the 4-digit delivery code, the moment that
+   finishes every delivery. */
+.code-figure { margin: 0; }
+
+.code-digits {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(0.5rem, 1.5vw, 0.875rem);
+}
+.code-digits span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  background: var(--field);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.code-digits span:last-child {
+  background: var(--red-dark);
+  border-color: var(--red-dark);
+}
+.code-figure figcaption {
+  margin-top: 1.25rem;
+  color: var(--text-dim);
+  font-size: 0.9375rem;
+  max-width: 26rem;
+}
+
+/* ---------- Home: sections ---------- */
+
+.section { border-top: 1px solid var(--rule); }
+.section > .wrap {
+  padding-top: clamp(3rem, 7vw, 5rem);
+  padding-bottom: clamp(3rem, 7vw, 5rem);
+}
+
+.section h2 {
+  margin: 0 0 2.5rem;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  max-width: 24ch;
+}
+
+/* How it works: a real sequence, so it is a numbered list */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  padding-top: 1.25rem;
+  border-top: 3px solid var(--red);
+}
+.steps li::before {
+  content: counter(step);
+  display: block;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--red);
+  margin-bottom: 1rem;
+}
+.steps h3 { margin: 0 0 0.5rem; font-size: 1.1875rem; font-weight: 700; }
+.steps p { margin: 0; color: var(--text-body); }
+
+/* For customers / shops / riders: a heading column and a text column */
+.audiences { margin: 0; }
+.audience {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem 3rem;
+  padding: 2rem 0;
+  border-top: 1px solid var(--rule);
+}
+.audience:first-child { border-top: 0; padding-top: 0; }
+.audience h3 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
+.audience p { margin: 0 0 1rem; color: var(--text-body); max-width: 40rem; }
+.audience ul { margin: 0; padding-left: 1.25rem; color: var(--text-body); max-width: 40rem; }
+.audience li + li { margin-top: 0.375rem; }
+
+.contact-mail {
+  display: inline-block;
+  font-size: clamp(1.375rem, 4.5vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  word-break: break-word;
+}
+.contact p { color: var(--text-body); max-width: 40rem; }
+
+/* ---------- Legal pages ---------- */
+
+.legal .wrap { max-width: calc(var(--measure) + 2 * var(--gutter)); }
+
+.legal-head { padding-top: clamp(2rem, 6vw, 4rem); padding-bottom: 2rem; }
+.legal-head h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.updated { margin: 1rem 0 0; color: var(--text-dim); font-size: 0.9375rem; }
+.legal-head .intro { color: var(--text-body); margin: 1.5rem 0 0; }
+
+.toc {
+  margin: 0 0 1rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.toc h2 { margin: 0 0 0.5rem; font-size: 1rem; font-weight: 700; color: var(--text-dim); }
+.toc ol { margin: 0; padding-left: 1.5rem; }
+.toc li { padding: 0.125rem 0; }
+.toc a { text-decoration: none; color: var(--text-body); }
+.toc a:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--red); }
+
+.prose { padding-bottom: 4rem; color: var(--text-body); }
+.prose h2 {
+  margin: 3rem 0 1rem;
+  color: var(--text);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 1.5rem;
+}
+.prose h3 { margin: 2rem 0 0.5rem; color: var(--text); font-size: 1.125rem; font-weight: 700; }
+.prose p,
+.prose ul,
+.prose ol { margin: 0 0 1rem; }
+.prose ul,
+.prose ol { padding-left: 1.5rem; }
+.prose li + li { margin-top: 0.375rem; }
+.prose strong { color: var(--text); font-weight: 700; }
+
+/* Processor table: scrolls sideways inside itself on a narrow phone,
+   never the whole page */
+.table-scroll { overflow-x: auto; margin: 0 0 1.5rem; }
+.prose table { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: 0.9375rem; }
+.prose th,
+.prose td { text-align: left; vertical-align: top; padding: 0.75rem 1rem 0.75rem 0; border-bottom: 1px solid var(--rule); }
+.prose th { color: var(--text); font-weight: 700; }
+
+.notice {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--red);
+  background: var(--field);
+  color: var(--text);
+}
+
+/* ---------- 404 ---------- */
+
+.lost .wrap { padding-top: clamp(4rem, 12vw, 8rem); padding-bottom: clamp(4rem, 12vw, 8rem); }
+.lost h1 { margin: 0; font-size: clamp(2.5rem, 8vw, 4.5rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.lost p { color: var(--text-body); max-width: 32rem; }
+
+/* ---------- Footer ---------- */
+
+.site-footer { border-top: 1px solid var(--rule); }
+.site-footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-top: 2rem;
+  padding-bottom: 2.5rem;
+  color: var(--text-dim);
+  font-size: 0.9375rem;
+}
+.site-footer p { margin: 0; }
+.site-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.site-footer a { color: var(--text-dim); }
+.site-footer a:hover { color: var(--text); }
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 56rem) {
+  .hero .wrap { grid-template-columns: 1fr; gap: 2.5rem; }
+  .code-figure { max-width: 24rem; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .audience { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 30rem) {
+  body { font-size: 1rem; }
+  .brand img { width: 128px; }
+  .steps { grid-template-columns: 1fr; }
+  .hero .lede { font-size: 1.0625rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
