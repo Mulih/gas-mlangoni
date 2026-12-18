@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import type { RootStackParamList } from "../navigation/types";
@@ -7,11 +7,12 @@ import { AddressAutocomplete } from "../components/AddressAutocomplete";
 import { useAddresses } from "../context/AddressContext";
 import { api, ApiError } from "../api/client";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { formatKsh } from "../utils/orders";
 import { colors } from "../theme/colors";
 import { spacing } from "../theme/spacing";
 import { radius } from "../theme/radius";
+import { fonts, type } from "../theme/typography";
 import { Card } from "../components/Card";
-import * as Location from "expo-location";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Order">;
 
@@ -20,7 +21,8 @@ type Props = NativeStackScreenProps<RootStackParamList, "Order">;
 interface CatalogItem { brand: string; size: string; price: string }
 
 const DELIVERY_MODES = [
-    { value: "ON_DEMAND" as const, label: "On-Demand", description: "Delivered within 25 minutes" },
+    // No time promise: how long it takes depends on which shop and rider accept
+    { value: "ON_DEMAND" as const, label: "On-Demand", description: "As soon as possible" },
     { value: "SCHEDULED" as const, label: "Scheduled", description: "Choose a later time" },
 ];
 
@@ -125,13 +127,14 @@ export function OrderScreen({ route, navigation }: Props) {
                     return (
                         <Pressable key={`${item.brand}-${item.size}`} onPress={() => setSelectedItem(item)}>
                             <Card style={[styles.option, isSelected && styles.optionSelected]}>
-                                <View style={styles.optionIconBadge}>
-                                    <Ionicons name="flame" size={20} color={colors.primary} />
+                                {/* Black circle with a white icon, the same as the order card on Home */}
+                                <View style={styles.optionIcon}>
+                                    <Ionicons name="flame" size={20} color={colors.white} />
                                 </View>
                                 <View style={styles.optionBody}>
-                                    <Text style={styles.optionSize}>{item.size} - {item.brand}</Text>
+                                    <Text style={styles.optionSize}>{item.size} · {item.brand}</Text>
                                     <Text style={styles.optionDescription}>{SIZE_DESCRIPTIONS[item.size] ?? "Available near you"}</Text>
-                                    <Text style={styles.optionPrice}>Ksh {item.price}</Text>
+                                    <Text style={styles.optionPrice}>{formatKsh(item.price)}</Text>
                                 </View>
                                 <View style={[styles.radio, isSelected && styles.radioSelected]}>
                                     {isSelected && <View style={styles.radioDot} />}
@@ -203,26 +206,29 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.white },
     content: { padding: spacing[5], paddingBottom: spacing[10] },
     centered: {flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
-    tabRow: { flexDirection: "row", backgroundColor: colors.borderLight, borderRadius: radius.md, padding: 4, gap: 4 },
-    tab: { flex: 1, paddingVertical: spacing[3], borderRadius: radius.md, alignItems: "center" },
-    tabActive: { backgroundColor: colors.primary },
-    tabText: { fontSize: 13, fontWeight: "700", color: colors.textSecondary },
+    // Grey track with the chosen tab in solid black, like the black cards on Home
+    tabRow: { flexDirection: "row", backgroundColor: colors.whiteSoft, borderRadius: radius.pill, padding: 4, gap: 4 },
+    tab: { flex: 1, minHeight: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+    tabActive: { backgroundColor: colors.black },
+    tabText: { fontFamily: fonts.bold, fontSize: 14, color: colors.textSecondary },
     tabTextActive: { color: colors.white },
-    selectionTitle: { fontSize: 17, fontWeight: "800", color: colors.textPrimary, marginTop: spacing[5], marginBottom: spacing[3] },
-    emptyText: { color: colors.textSecondary, fontSize: 14 },
+    selectionTitle: { ...type.heading, color: colors.textPrimary, marginTop: spacing[6], marginBottom: spacing[3] },
+    emptyText: { ...type.body, color: colors.textSecondary },
     option: { flexDirection: "row", alignItems: "center", gap: spacing[3], marginBottom: spacing[3] },
+    // Red only marks the choice, the one accent on the page
     optionSelected: { borderColor: colors.primary, borderWidth: 2 },
-    optionIconBadge: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: `${colors.primary}15`, alignItems: "center", justifyContent: "center" },
+    optionIcon: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.black, alignItems: "center", justifyContent: "center" },
     optionBody: { flex: 1, gap: 2 },
-    optionSize: { fontSize: 15, fontWeight: "700", color: colors.textPrimary },
-    optionDescription: { fontSize: 12, color: colors.textSecondary },
-    optionPrice: { fontSize: 15, fontWeight: "800", color: colors.primary },
-    radio: { width: 20, height: 20, borderRadius: 10, borderColor: colors.borderLight, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+    optionSize: { fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary },
+    optionDescription: { ...type.body, fontSize: 13, color: colors.textSecondary },
+    optionPrice: { ...type.price, color: colors.textPrimary, marginTop: 2 },
+    radio: { width: 22, height: 22, borderRadius: 11, borderColor: colors.borderLight, alignItems: "center", justifyContent: "center", borderWidth: 2 },
     radioSelected: { borderColor: colors.primary },
     radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
     addressRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-    addressLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 2 },
-    changeLink: { color: colors.primary, fontWeight: "700", fontSize: 13 },
-    error: { color: colors.error, marginTop: spacing[4], fontSize: 13 },
+    // The same "Delivering to" label as Home's header
+    addressLabel: { ...type.body, fontSize: 13, color: colors.textSecondary, marginBottom: 2 },
+    changeLink: { ...type.label, color: colors.textPrimary, textDecorationLine: "underline" },
+    error: { ...type.body, color: colors.error, marginTop: spacing[4] },
     submitContainer: { marginTop: spacing[6] },
 });
