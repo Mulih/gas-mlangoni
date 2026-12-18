@@ -9,7 +9,10 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "environment": "preview",
+      "env": { "EXPO_PUBLIC_API_URL": "https://api-staging.gasmlangoni.co.ke" }
     },
     "production": {
       "autoIncrement": true
