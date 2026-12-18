@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    // Files that differ per platform come as name.native.ts + name.web.ts with no
+    // plain name.ts. This tells tsc to resolve imports to the .native file for
+    // type checking; the .web files are still checked on their own, and both
+    // implement one shared interface so they can't drift apart.
+    "moduleSuffixes": [".native", ""]
+  }
+}
