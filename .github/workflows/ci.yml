@@ -23,8 +23,8 @@ jobs:
             # prisma generate needs a URL, never connects. not a real database.
             DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
         steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                 node-version: 24
                 cache: npm
@@ -61,7 +61,7 @@ jobs:
         env:
             DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
             - run: docker build -t gasmlangoni-api .
             # Same command as Railway's pre-deploy step (railway.json)
             - run: docker run --rm --network host -e DATABASE_URL gasmlangoni-api npx prisma migrate deploy --config prisma7.config.ts
@@ -86,8 +86,8 @@ jobs:
             run:
                 working-directory: mobile
         steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                 node-version: 24
                 cache: npm
@@ -101,8 +101,8 @@ jobs:
             run:
                 working-directory: rider
         steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                 node-version: 24
                 cache: npm
@@ -116,8 +116,8 @@ jobs:
             run:
                 working-directory: vendor
         steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                 node-version: 24
                 cache: npm
@@ -131,8 +131,8 @@ jobs:
             run:
                 working-directory: admin
         steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                 node-version: 24
                 cache: npm
