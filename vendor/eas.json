@@ -11,7 +11,8 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api-staging-82ebc37e.up.railway.app" }
+      "environment": "preview",
+      "env": { "EXPO_PUBLIC_API_URL": "https://api-staging.gasmlangoni.co.ke" }
     },
     "production": {
       "autoIncrement": true

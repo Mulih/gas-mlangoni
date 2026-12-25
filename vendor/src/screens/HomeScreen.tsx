@@ -63,20 +63,29 @@ export function HomeScreen({ navigation }: Props) {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>
-            {/* Header: avatar | logo | spacer. Equal side slots keep the logo centred. */}
-            <View style={styles.header}>
-                <View style={styles.headerSide}>
-                    <Pressable
-                        onPress={() => navigation.navigate("Profile")}
-                        style={styles.avatar}
-                        accessibilityRole="button"
-                        accessibilityLabel="Open profile"
-                    >
-                        <Text style={styles.avatarText}>{avatarLetter}</Text>
-                    </Pressable>
+            {/* Same brand header as the customer app's Home: the lockup centred, the avatar
+                floating on the left so it can't pull it off-centre. */}
+            <View style={styles.brandRow}>
+                {/* The logo artwork without its tagline, with the tagline as real text underneath:
+                    baked into the image it shrank to ~5pt and couldn't be read. Live text stays
+                    sharp, follows the phone's font size and is read out by screen readers. */}
+                <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel="Gas Mlangoni. Delivered, audited, trusted.">
+                    <Image source={require("../../assets/brand/logo-mark.png")} style={styles.logo} resizeMode="contain" />
+                    <Text style={styles.tagline}>
+                        Delivered <Text style={styles.taglineDot}>•</Text> Audited <Text style={styles.taglineDot}>•</Text> Trusted
+                    </Text>
                 </View>
-                <Image source={require("../../assets/brand/logo.jpeg")} style={styles.logo} resizeMode="contain" accessibilityLabel="Gas Mlangoni" />
-                <View style={styles.headerSide} />
+                <Pressable
+                    onPress={() => navigation.navigate("Profile")}
+                    style={styles.avatarSlot}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open profile"
+                >
+                    <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>{avatarLetter}</Text>
+                    </View>
+                </Pressable>
             </View>
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -134,11 +143,18 @@ export function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.white },
-    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 96, paddingTop: spacing[2], paddingHorizontal: spacing[5] },
-    headerSide: { width: 44 },
+    // The lockup is centred on the page; the avatar floats on the left so it can't pull it off-centre
+    brandRow: { alignItems: "center", paddingTop: spacing[3], paddingBottom: spacing[4], paddingHorizontal: spacing[5] },
+    brand: { alignItems: "center" },   // logo and tagline share one centre line
+    // 48x48 tap target, level with the middle of the 69-tall logo: 12 top padding + (69 - 48) / 2
+    avatarSlot: { position: "absolute", top: spacing[3] + 10, left: spacing[4], width: 48, height: 48, alignItems: "center", justifyContent: "center" },
     avatar: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.primaryDark, alignItems: "center", justifyContent: "center" },
     avatarText: { ...type.label, fontFamily: fonts.bold, color: colors.white },
-    logo: { width: 220, height: 76 },
+    // logo-mark.png is 1200 x 375 (3.2 : 1); at 220 wide "GAS" is ~23pt and "MLANGONI" ~16pt
+    logo: { width: 220, height: 69 },
+    // Uppercase and tracked out to match the logo's own lettering, red dots as in the artwork
+    tagline: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase", color: colors.textPrimary, marginTop: spacing[1] },
+    taglineDot: { color: colors.primary },
     content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[10] },
     greeting: { ...type.title, color: colors.textPrimary, marginBottom: spacing[5] },
     openRow: { flexDirection: "row", alignItems: "center", gap: spacing[3], borderRadius: radius.lg, borderWidth: 1, padding: spacing[4], marginBottom: spacing[6] },

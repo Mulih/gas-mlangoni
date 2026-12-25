@@ -79,29 +79,38 @@ export function HomeScreen({ navigation }: Props) {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={["top"]}>            
-            {/* Header: avatar | logo | bell. Equal side slots keep the logo centred. */}
-            <View style={styles.header}>
-                <View style={styles.headerSide}>
-                    <Pressable
-                        onPress={() => navigation.navigate("Profile")}    // tapping the avatar opens Profile
-                        style={styles.avatar}
-                        accessibilityRole="button"                        // screen readers say "button"
-                        accessibilityLabel="Open profile"                 // and read this aloud
-                    >
+            {/* Same brand header as the customer app's Home: the lockup centred, the avatar
+                floating on the left and the bell on the right, so neither pulls it off-centre. */}
+            <View style={styles.brandRow}>
+                {/* The logo artwork without its tagline, with the tagline as real text underneath:
+                    baked into the image it shrank to ~5pt and couldn't be read. Live text stays
+                    sharp, follows the phone's font size and is read out by screen readers. */}
+                <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel="Gas Mlangoni. Delivered, audited, trusted.">
+                    <Image source={require("../../assets/brand/logo-mark.png")} style={styles.logo} resizeMode="contain" />
+                    <Text style={styles.tagline}>
+                        Delivered <Text style={styles.taglineDot}>•</Text> Audited <Text style={styles.taglineDot}>•</Text> Trusted
+                    </Text>
+                </View>
+                <Pressable
+                    onPress={() => navigation.navigate("Profile")}        // tapping the avatar opens Profile
+                    style={styles.avatarSlot}
+                    hitSlop={8}
+                    accessibilityRole="button"                            // screen readers say "button"
+                    accessibilityLabel="Open profile"                     // and read this aloud
+                >
+                    <View style={styles.avatar}>
                         <Text style={styles.avatarText}>{avatarLetter}</Text>
-                    </Pressable>
-                </View>
-                <Image source={require("../../assets/brand/logo.jpeg")} style={styles.logo} resizeMode="contain" accessibilityLabel="Gas Mlangoni" />
-                <View style={[styles.headerSide, styles.headerSideRight]}>
-                    <Pressable
-                        onPress={() => Alert.alert("Notifications", "This feature is coming soon.")} // placeholder, same as mobile
-                        style={styles.bell}                               // 44x44 tap area
-                        accessibilityRole="button"
-                        accessibilityLabel="Notifications"
-                    >
-                        <Ionicons name="notifications-outline" size={26} color={colors.textPrimary} />
-                    </Pressable>
-                </View>
+                    </View>
+                </Pressable>
+                <Pressable
+                    onPress={() => Alert.alert("Notifications", "This feature is coming soon.")} // placeholder, same as mobile
+                    style={styles.bell}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Notifications"
+                >
+                    <Ionicons name="notifications" size={24} color={colors.textPrimary} />
+                </Pressable>
             </View>
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -194,13 +203,19 @@ export function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.white },                                  // fill the screen, white page
-    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 96, paddingTop: spacing[2], paddingHorizontal: spacing[5] }, // avatar | logo | bell in a row
-    headerSide: { width: 44 },                                                             // equal side slots keep the logo centred
-    headerSideRight: { alignItems: "flex-end" },                                           // bell sits at the right edge
+    // The lockup is centred on the page; avatar and bell float either side so they can't pull it off-centre
+    brandRow: { alignItems: "center", paddingTop: spacing[3], paddingBottom: spacing[4], paddingHorizontal: spacing[5] },
+    brand: { alignItems: "center" },   // logo and tagline share one centre line
+    // 48x48 tap targets, level with the middle of the 69-tall logo: 12 top padding + (69 - 48) / 2
+    avatarSlot: { position: "absolute", top: spacing[3] + 10, left: spacing[4], width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+    bell: { position: "absolute", top: spacing[3] + 10, right: spacing[4], width: 48, height: 48, alignItems: "center", justifyContent: "center" },
     avatar: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.primaryDark, alignItems: "center", justifyContent: "center" }, // 44dp circle, dark red so white text passes
     avatarText: { ...type.label, fontFamily: fonts.bold, color: colors.white },            // white initial
-    bell: { width: 44, height: 44, alignItems: "flex-end", justifyContent: "center" },     // 44dp tap area
-    logo: { width: 220, height: 76 },                                                      // same size as mobile
+    // logo-mark.png is 1200 x 375 (3.2 : 1); at 220 wide "GAS" is ~23pt and "MLANGONI" ~16pt
+    logo: { width: 220, height: 69 },
+    // Uppercase and tracked out to match the logo's own lettering, red dots as in the artwork
+    tagline: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase", color: colors.textPrimary, marginTop: spacing[1] },
+    taglineDot: { color: colors.primary },
     content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[10] }, // page padding, room above the tab bar
     greeting: { ...type.title, color: colors.textPrimary },                                // "Good afternoon, Test"
     subtitle: { ...type.body, color: colors.textSecondary },                               // "You're online"
