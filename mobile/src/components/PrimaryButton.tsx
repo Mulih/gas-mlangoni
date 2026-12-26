@@ -3,6 +3,7 @@ import { colors } from "../theme/colors";
 import { radius } from "../theme/radius";
 import { shadows } from "../theme/shadows";
 import { spacing } from "../theme/spacing"
+import { fonts } from "../theme/typography";
 
 interface Props {
     title: string;
@@ -43,6 +44,7 @@ const styles = StyleSheet.create({
     outline: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.primary, shadowOpacity: 0, elevation: 0 },
     pressed: { opacity: 0.85 },
     disabled: { opacity: 0.45 },
-    text: { color: colors.white, fontSize: 14, fontWeight: "700" },
+    // The bold Plus Jakarta file, not fontWeight: a bare weight falls back to the system font
+    text: { fontFamily: fonts.bold, color: colors.white, fontSize: 14 },
     outlineText: { color: colors.primary },
 });
