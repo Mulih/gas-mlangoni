@@ -1,0 +1,53 @@
+version: 2
+
+updates:
+    - package-ecosystem: npm
+      directory: /backend
+      schedule:
+          interval: weekly
+          day: monday
+          time: "07:00"
+          timezone: Africa/Nairobi
+      # Minor and patch updates share one PR; a major version gets its own
+      groups:
+          backend:
+              update-types: [minor, patch]
+          backend-security:
+              applies-to: security-updates
+              update-types: [minor, patch]
+      ignore:
+          # Prisma 8 removes `prisma generate`, so moving to it is planned work.
+          # A version range, so it's meant to cover security updates too.
+          - dependency-name: prisma
+            versions: [">=8.0.0"]
+          - dependency-name: "@prisma/*"
+            versions: [">=8.0.0"]
+
+    # No routine updates for the apps: Expo decides which versions work
+    # together, so those go through `npx expo install --fix`.
+    # A limit of 0 stops version updates only. Security updates still come.
+    - package-ecosystem: npm
+      directories:
+          - /mobile
+          - /rider
+          - /vendor
+          - /admin
+      schedule:
+          interval: weekly
+      open-pull-requests-limit: 0
+      groups:
+          apps-security:
+              applies-to: security-updates
+              update-types: [minor, patch]
+
+    # Keeps the pinned hashes in the workflows up to date
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+          time: "07:00"
+          timezone: Africa/Nairobi
+      groups:
+          actions:
+              patterns: ["*"]
